@@ -91,7 +91,7 @@ class Conditions
     public const int LEVEL                    = 27;         // player level is..:       level,          comparator,     NULL
     public const int QUEST_COMPLETE           = 28;         // has completed quest:     questId,        NULL,           NULL
     public const int NEAR_CREATURE            = 29;         // is near creature:        creatureId,     dist,           includeCorpse?
-    public const int NEAR_GAMEOBJECT          = 30;         // is near gameObject:      gameObjectId,   dist,           NULL
+    public const int NEAR_GAMEOBJECT          = 30;         // is near gameobject:      gameobjectId,   dist,           NULL
     public const int OBJECT_ENTRY_GUID        = 31;         // target is ???:           objectType,     id,             guid
     public const int TYPE_MASK                = 32;         // target matches type:     typeMask,       NULL,           NULL
     public const int RELATION_TO              = 33;         //                          Cond.Target,    relation,       NULL

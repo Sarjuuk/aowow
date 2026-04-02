@@ -21,7 +21,7 @@ class AreatriggerBaseResponse extends TemplateResponse implements ICache
     public int $type   = Type::AREATRIGGER;
     public int $typeId = 0;
 
-    private AreaTriggerList $subject;
+    private AreatriggerEntry $subject;
 
     public function __construct(string $id)
     {
@@ -33,11 +33,11 @@ class AreatriggerBaseResponse extends TemplateResponse implements ICache
 
     protected function generate() : void
     {
-        $this->subject = new AreaTriggerList(array(['id', $this->typeId]));
+        $this->subject = new AreatriggerEntry($this->typeId);
         if ($this->subject->error)
             $this->generateNotFound(Lang::game('areatrigger'), Lang::areatrigger('notFound'));
 
-        $this->h1 = $this->subject->getField('name') ?: 'Areatrigger #'.$this->typeId;
+        $this->h1 = $this->subject->name;
 
         $this->gPageInfo += array(
             'type'   => $this->type,
@@ -45,12 +45,14 @@ class AreatriggerBaseResponse extends TemplateResponse implements ICache
             'name'   => $this->h1
         );
 
+        $_type = $this->subject->type;
+
 
         /*************/
         /* Menu Path */
         /*************/
 
-        $this->breadcrumb[] = $this->subject->getField('type');
+        $this->breadcrumb[] = $_type;
 
 
         /**************/
@@ -64,10 +66,9 @@ class AreatriggerBaseResponse extends TemplateResponse implements ICache
         /* Main Content */
         /****************/
 
-        $_type = $this->subject->getField('type');
-
         // get spawns
-        if ($spawns = $this->subject->getSpawns(SPAWNINFO_FULL, false, false, true, false))
+        $teleTargetArea = 0;
+        if ($spawns = self::createFullSpawns($this->subject, false, false, true, false))
         {
             $this->addDataLoader('zones');
             $this->map = array(
@@ -76,14 +77,26 @@ class AreatriggerBaseResponse extends TemplateResponse implements ICache
                 null,                                       // ShowOnMap
                 [Lang::areatrigger('foundIn')]              // foundIn
             );
-            foreach ($spawns as $areaId => $_)
-                $this->map[3][$areaId] = ZoneList::getName($areaId);
+
+            foreach ($spawns as $areaId => $floors)
+            {
+                $this->map[3][$areaId] = ZoneEntry::getName($areaId);
+
+                foreach ($floors as $floor)                      // purple pin (type: 4) signifies the teleporter target
+                {
+                    if (array_find($floor['coords'], fn($x) => ($x[2]['type'] ?? 0) == 4) === null)
+                        continue;
+
+                    $teleTargetArea = $areaId;
+                    break;
+                }
+            }
         }
 
         // Smart AI
-        if ($this->subject->getField('cuFlags') & AREATRIGGER_CU_SMART)
+        if ($this->subject->cuFlags & AREATRIGGER_CU_SMART)
         {
-            $sai = new SmartAI(SmartAI::SRC_TYPE_AREATRIGGER, $this->typeId, ['teleportTargetArea' => $this->subject->getField('areaId') ?: 0]);
+            $sai = new SmartAI(SmartAI::SRC_TYPE_AREATRIGGER, $this->typeId, ['teleportTargetArea' => $teleTargetArea]);
             if ($sai->prepare())
             {
                 $this->extendGlobalData($sai->getJSGlobals());
@@ -114,24 +127,24 @@ class AreatriggerBaseResponse extends TemplateResponse implements ICache
 
         if ($_type == AT_TYPE_OBJECTIVE)
         {
-            $relQuest = new QuestList(array(['id', $this->subject->getField('quest')]));
+            $relQuest = new QuestEntry($this->subject->quest);
             if (!$relQuest->error)
             {
-                $this->extendGlobalData($relQuest->getJSGlobals(GLOBALINFO_SELF | GLOBALINFO_REWARDS));
-                $this->lvTabs->addListviewTab(new Listview(['data' => $relQuest->getListviewData()], QuestList::$brickFile));
+                $this->extendGlobalData($relQuest->getJSGlobal(GLOBALINFO_REWARDS));
+                $this->lvTabs->addListviewTab(new Listview(['data' => [$relQuest->getListviewRow()]], QuestEntry::$brickFile));
             }
         }
-        else if ($_type == AT_TYPE_TELEPORT)
+        else if ($_type == AT_TYPE_TELEPORT && $teleTargetArea)
         {
-            $relZone = new ZoneList(array(['id', $this->subject->getField('areaId')]));
+            $relZone = new ZoneContainer(array(['id', $teleTargetArea]));
             if (!$relZone->error)
-                $this->lvTabs->addListviewTab(new Listview(['data' => $relZone->getListviewData()], ZoneList::$brickFile));
+                $this->lvTabs->addListviewTab(new Listview(['data' => $relZone->getListviewData()], ZoneEntry::$brickFile));
         }
         else if ($_type == AT_TYPE_SCRIPT)
         {
-            $relTrigger = new AreaTriggerList(array(['id', $this->typeId, '!'], ['name', $this->subject->getField('name')]));
+            $relTrigger = new AreatriggerContainer(array(['id', $this->typeId, '!'], ['name', $this->subject->name]));
             if (!$relTrigger->error)
-                $this->lvTabs->addListviewTab(new Listview(['data' => $relTrigger->getListviewData(), 'name' => Util::ucFirst(Lang::game('areatrigger'))]), AreaTriggerList::$brickFile, 'areatrigger');
+                $this->lvTabs->addListviewTab(new Listview(['data' => $relTrigger->getListviewData(), 'name' => Util::ucFirst(Lang::game('areatrigger'))], AreatriggerEntry::$brickFile, 'areatrigger'));
         }
 
         parent::generate();
