@@ -24,7 +24,7 @@ class AreatriggerEntry extends DBTypeEntry
         's' => ['j' => ['::areatrigger_spawns s ON s.`typeId` = a.`id` AND (s.`flags` & 0x1) = 0', true]]
     );
 
-    public function applyInitData(array $initData, array $opts) : void
+    public function applyInitData(array $initData, array $opts) : bool
     {
         parent::applyInitData($initData, $opts);
 
@@ -33,6 +33,8 @@ class AreatriggerEntry extends DBTypeEntry
         $this->type        = $initData['type'];
         $this->quest       = $initData['quest'];
         $this->orientation = $initData['orientation'];
+
+        return true;
     }
 
     public function getListviewRow(int $addInfoMask = 0x0, ?array $location = null) : array
