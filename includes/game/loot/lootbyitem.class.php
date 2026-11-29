@@ -291,31 +291,46 @@ class LootByItem extends Loot
         if (!$ids)
             return false;
 
-        if ($baseIds = DB::Aowow()->selectPairs(
-           'SELECT `difficultyEntry1` AS ARRAY_KEY, `id` FROM ::creature WHERE `difficultyEntry1` IN %in UNION
-            SELECT `difficultyEntry2` AS ARRAY_KEY, `id` FROM ::creature WHERE `difficultyEntry2` IN %in UNION
-            SELECT `difficultyEntry3` AS ARRAY_KEY, `id` FROM ::creature WHERE `difficultyEntry3` IN %in',
-            $ids, $ids, $ids
-        ))
-        {
-            $parentObj = new CreatureList(array(['id', $baseIds]));
-            if (!$parentObj->error)
-            {
-                $this->storeJSGlobals($parentObj->getJSGlobals());
-                $parentData = $parentObj->getListviewData();
-                $ids = array_diff($ids, $baseIds);
-            }
-        }
-
         $npc = new CreatureList(array([$dbField, $ids]));
         if ($npc->error)
             return false;
 
+        // difficulty versions are displayed as their base version
+        // resolve them by creature id; loot ids are not guaranteed to match it and may be shared between creatures
+        $parentIds = [];
+        foreach ($npc->iterate() as $__)
+            if ($p = $npc->getField('parentId'))
+                $parentIds[$p] = $p;
+
+        if ($parentIds)
+        {
+            $parentObj = new CreatureList(array(['id', array_values($parentIds)]));
+            if (!$parentObj->error)
+            {
+                $this->storeJSGlobals($parentObj->getJSGlobals());
+                $parentData = $parentObj->getListviewData();
+            }
+        }
+
         $srcData = $npc->getListviewData();
         $this->storeJSGlobals($npc->getJSGlobals(GLOBALINFO_SELF | GLOBALINFO_RELATED));
 
+        $listed = [];
         foreach ($npc->iterate() as $__)
         {
+            // base version is already listed through one of its difficulty versions
+            if (isset($parentData[$npc->id]))
+                continue;
+
+            $shownId = isset($parentData[$npc->getField('parentId')]) ? $npc->getField('parentId') : $npc->id;
+            $lootId  = $npc->getField($dbField);
+
+            // difficulty versions sharing a loot template would otherwise list their base version multiple times
+            if (isset($listed[$shownId][$lootId]))
+                continue;
+
+            $listed[$shownId][$lootId] = true;
+
             if ($tabId == self::NPC_SKINNED)
                 $tabRef = match(true)
                 {
@@ -327,7 +342,7 @@ class LootByItem extends Loot
 
             [, &$data, , , &$extraCols, ,] = $this->listviewTabs[$tabRef ?? $tabId];
 
-            $data[]      = array_merge($parentData[$npc->getField('parentId')] ?? $srcData[$npc->id], $result[$npc->getField($dbField)]);
+            $data[]      = array_merge($parentData[$shownId] ?? $srcData[$npc->id], $result[$lootId]);
             $extraCols[] = '$Listview.extraCols.percent';
         }
 
