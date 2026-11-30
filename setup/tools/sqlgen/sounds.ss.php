@@ -335,17 +335,6 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         CLI::write('[sound] - linking to items');
 
-        DB::Aowow()->qry(
-           'UPDATE    ::items i
-            LEFT JOIN dbc_itemdisplayinfo idi ON idi.`id` = i.`displayId`
-            LEFT JOIN dbc_itemgroupsounds igs ON igs.`id` = idi.`groupSoundId`
-            LEFT JOIN dbc_material m          ON   m.`id` = i.`material`
-            SET       i.`pickUpSoundId`    = IFNULL(igs.`pickUpSoundId`,   0),
-                      i.`dropDownSoundId`  = IFNULL(igs.`dropDownSoundId`, 0),
-                      i.`sheatheSoundId`   = IFNULL(m.`sheatheSoundId`,    0),
-                      i.`unsheatheSoundId` = IFNULL(m.`unsheatheSoundId`,  0)'
-        );
-
         DB::Aowow()->qry('TRUNCATE ::items_sounds');
 
         $fields = ['hit', 'crit'];
