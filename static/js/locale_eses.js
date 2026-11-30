@@ -2957,6 +2957,8 @@ var LANG = {
     button_selectall:    "Seleccionar todos",
     button_upgrades:     "Buscar actualizaciones",
     button_viewin3d:     "Ver en 3D",
+    button_hide3d:       "Ocultar modelo 3D",
+    button_show3d:       "Mostrar modelo 3D",
     button_markup:       "Aumentar",
     button_link:         "Enlace",
 
@@ -3001,6 +3003,9 @@ var LANG = {
     message_noscreenshot:         "Por favor seleccione la captura de pantalla para subir.",
     message_novideo:              "Por favor, introduce información válida del vídeo.",
     message_nothingtoviewin3d:    "No se han seleccionado objetos que se puedan ver en 3D.",
+    message_no3dmodel:            "No hay modelo 3D disponible.",
+    message_nowebgl:              "WebGL no está disponible en este navegador.",
+    message_rotatezoom3d:         "Arrastra para girar, desplaza para hacer zoom",
     message_passwordmin:          "Tu contraseña tiene que tener por lo menos seis caracteres.",
     message_passwordsdonotmatch:  "Las contraseñas no son iguales.",
     message_savebeforeexit:       "Perderás cualquier cambio realizado que no hayas guardado.",

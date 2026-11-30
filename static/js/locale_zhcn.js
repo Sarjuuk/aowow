@@ -3005,6 +3005,8 @@ var LANG = {
     button_selectall:    "全选",
     button_upgrades:     "查找更新",
     button_viewin3d:     "3D查看",
+    button_hide3d:       "隐藏3D模型",
+    button_show3d:       "显示3D模型",
     button_markup:       "标记",
     button_link:         "链接",
 
@@ -3049,6 +3051,9 @@ var LANG = {
     message_noscreenshot:         "请选择要上传的截屏。",
     message_novideo:              "请输入有效的视频信息。",
     message_nothingtoviewin3d:    "没有选中可以3D浏览的物品。",
+    message_no3dmodel:            "没有可用的3D模型。",
+    message_nowebgl:              "此浏览器不支持WebGL。",
+    message_rotatezoom3d:         "拖动旋转，滚动缩放",
     message_passwordmin:          "您的密码长度至少为6个字符。",
     message_passwordsdonotmatch:  "密码不匹配",
     message_savebeforeexit:       "您将失去所有未保存的修改。",

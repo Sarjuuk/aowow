@@ -2958,6 +2958,8 @@ var LANG = {
     button_selectall:    "Выбрать всё",
     button_upgrades:     "Найти лучше",
     button_viewin3d:     "Посмотреть в 3D",
+    button_hide3d:       "Скрыть 3D-модель",
+    button_show3d:       "Показать 3D-модель",
     button_markup:       "Разметка",
     button_link:         "Ссылка",
 
@@ -3002,6 +3004,9 @@ var LANG = {
     message_noscreenshot:         "Выберите изображение для загрузки.",
     message_novideo:              "Введите корректную информацию о видео.",
     message_nothingtoviewin3d:    "Вы не выбрали предметы, которые можно просмотреть в 3D.",
+    message_no3dmodel:            "3D-модель недоступна.",
+    message_nowebgl:              "WebGL недоступен в этом браузере.",
+    message_rotatezoom3d:         "Перетащите, чтобы вращать, прокрутите, чтобы изменить масштаб",
     message_passwordmin:          "Ваш пароль должен состоять минимум из 6 знаков.",
     message_passwordsdonotmatch:  "Пароли не совпадают.",
     message_savebeforeexit:       "Вы потеряете все не сохраненные изменения.",

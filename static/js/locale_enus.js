@@ -3006,6 +3006,8 @@ var LANG = {
     button_selectall:    "Select all",
     button_upgrades:     "Find upgrades",
     button_viewin3d:     "View in 3D",
+    button_hide3d:       "Hide 3D model",
+    button_show3d:       "Show 3D model",
     button_markup:       "Markup",
     button_link:         "Link",
 
@@ -3050,6 +3052,9 @@ var LANG = {
     message_noscreenshot:         "Please select the screenshot to upload.",
     message_novideo:              "Please enter valid video information.",
     message_nothingtoviewin3d:    "No items were selected that can be viewed in 3D.",
+    message_no3dmodel:            "No 3D model available.",
+    message_nowebgl:              "WebGL is not available in this browser.",
+    message_rotatezoom3d:         "Drag to rotate, scroll to zoom",
     message_passwordmin:          "Your password must be at least 6 characters long.",
     message_passwordsdonotmatch:  "Passwords do not match.",
     message_savebeforeexit:       "You will lose any unsaved changes you have made.",
