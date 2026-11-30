@@ -105,10 +105,10 @@ When you've created your admin account you are done.
 #### 8. Optional: 3D model viewer
 NPC, object and item pages can show their model in 3D below the Quick Facts, rendered in the browser with WebGL from your own client data. "View in 3D" opens a larger view. It is disabled by default.
  * Additionally extract these directories from the client archives into `setup/mpqdata/` (or `setup/mpqdata/<localeCode>/`): `Creature/`, `Character/`, `World/`, `Item/ObjectComponents/`, `Item/TextureComponents/` and `Textures/BakedNpcTextures/`.
- * Run `php aowow --build=modelviewer`. It converts the models to `static/modelviewer/models/` and their textures to `static/modelviewer/textures2/`. This takes a while. Add `--force` to convert everything again.
+ * Run `php aowow --build=modelviewer`. It converts the models to `static/modelviewer/models/` and their textures to `static/modelviewer/textures2/`. This takes a while and the site stays in maintenance mode until it finishes. Add `--force` to convert everything again.
  * Enable `MODELVIEWER_3D` via `php aowow --configure`. Clear the page cache afterwards, as cached pages keep their old state until they expire.
 
-To serve the model files from another host, copy both directories there and set `MODELVIEWER_URL` to the directory containing `models/` and `textures2/`. That host must send an `Access-Control-Allow-Origin` header for your AoWoW site, as WebGL refuses cross-origin textures otherwise. With `MODELVIEWER_URL` set AoWoW can't check beforehand whether a model exists, so "View in 3D" may also be offered where the viewer then reports that no model is available.
+To serve the model files from another host, copy both directories there and set `MODELVIEWER_URL` to the directory containing `models/` and `textures2/`. Without it they are loaded from `STATIC_URL/modelviewer/`. Whenever that host differs from your AoWoW site, it must send an `Access-Control-Allow-Origin` header for your site, as WebGL refuses cross-origin textures otherwise. With `MODELVIEWER_URL` set AoWoW can't check beforehand whether a model exists, so "View in 3D" may also be offered where the viewer then reports that no model is available.
 
 Models are shown in their resting pose without animations. Humanoid NPCs are shown without their equipment and WMO based gameobjects (large buildings, ships) are not converted. Weapons, shields, helmets and shoulders are shown on their own (helmets on the human male variant). Other armor is shown worn by a character, with a race and gender picker.
 

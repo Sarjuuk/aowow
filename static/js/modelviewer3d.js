@@ -554,6 +554,7 @@
         }
 
         var ok = initGL();
+        this.webgl = ok;
 
         // resolves true when the model is shown
         this.load = function (kind, displayId)
@@ -775,7 +776,7 @@
 
             var onDone = function (shown)
             {
-                if (!shown)                                 // nothing to show: drop the whole section
+                if (!shown && viewer.webgl)                 // nothing to show: drop the whole section; without WebGL keep its message
                     rows.remove();
             };
 

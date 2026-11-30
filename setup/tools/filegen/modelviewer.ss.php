@@ -56,7 +56,6 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
     private const int CHARSECTION_HAIR = 3;
 
-    // Item/ObjectComponents/<dir>/: [dir, model file suffix]; helmets exist per race and gender
     // ItemDisplayInfo texture columns, in this order, map to these Item/TextureComponents/ folders
     private const int   IDI_COL_REGION_TEX = 15;
     private const array BODY_REGIONS       = ['ArmUpperTexture', 'ArmLowerTexture', 'HandTexture', 'TorsoUpperTexture', 'TorsoLowerTexture', 'LegUpperTexture', 'LegLowerTexture', 'FootTexture'];
@@ -69,6 +68,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
     private const int CHARSECTION_FACE      = 1;
     private const int CHARSECTION_UNDERWEAR = 4;
 
+    // Item/ObjectComponents/<dir>/: [dir, model file suffix]; helmets exist per race and gender
     private const array ITEM_MODEL_DIRS = [['Weapon', ''], ['Shield', ''], ['Head', '_HuM'], ['Shoulder', ''], ['Quiver', ''], ['Ammo', ''], ['Pouch', '']];
 
     private array $meshDone  = [];                          // meshKey => bool
