@@ -27,7 +27,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         // zones
         'soundambience', 'zonemusic', 'zoneintromusictable', 'worldstatezonesounds', 'areatable',
         // items
-        'material', 'itemgroupsounds', 'itemdisplayinfo', 'weaponimpactsounds', 'itemsubclass', 'weaponswingsounds2' /*, 'sheathesoundlookups' data is redundant with material..? */
+        'weaponimpactsounds', 'itemsubclass', 'weaponswingsounds2'
     );
 
     public function generate() : bool
