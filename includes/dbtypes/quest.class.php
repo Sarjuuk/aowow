@@ -17,6 +17,8 @@ class QuestList extends DBTypeList
 
     private ?array $somData = null;
 
+    private static ?array $currencies = null;
+
     protected string $queryBase = 'SELECT q.*, q.`id` AS ARRAY_KEY FROM ::quests q';
     protected array  $queryOpts = array(
                         'q'   => [],
@@ -30,8 +32,8 @@ class QuestList extends DBTypeList
     {
         parent::__construct($conditions, $miscData);
 
-        // i don't like this very much
-        $currencies = DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, `itemId` FROM ::currencies');
+        // load once for all QuestList instances .. i still don't like this very much
+        static::$currencies ??= DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, `itemId` FROM ::currencies');
 
         // post processing
         foreach ($this->iterate() as $id => &$_curTpl)
@@ -99,8 +101,8 @@ class QuestList extends DBTypeList
                 if ($_ = $_curTpl['rewardItemId'.$i])
                 {
                     $qty = $_curTpl['rewardItemCount'.$i];
-                    if (in_array($_, $currencies))
-                        $rewards[Type::CURRENCY][array_search($_, $currencies)] = $qty;
+                    if ($c = array_search($_, static::$currencies))
+                        $rewards[Type::CURRENCY][$c] = $qty;
                     else
                         $rewards[Type::ITEM][$_] = $qty;
                 }
