@@ -17,7 +17,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         'items' => [[], CLISetup::ARGV_PARAM, 'Compiles data for type: Item from dbc and world db.']
     );
 
-    protected array $dbcSourceFiles  = ['gemproperties', 'itemdisplayinfo', 'spell', 'glyphproperties', 'durabilityquality', 'durabilitycosts'];
+    protected array $dbcSourceFiles  = ['gemproperties', 'itemdisplayinfo', 'itemgroupsounds', 'material' /*, 'sheathesoundlookups' data is redundant with material..? */, 'spell', 'glyphproperties', 'durabilityquality', 'durabilitycosts'];
     protected array $worldDependency = ['item_template', 'item_template_locale', 'spell_group', 'game_event'];
     protected array $setupAfter      = [['icons', 'spell', 'spellvariables'], []];
 
