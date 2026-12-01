@@ -1787,6 +1787,13 @@ var g_quest_types = {
     89: '团队（25）'
 };
 
+var g_quest_indicators = {
+    1: '分类',
+    2: '开始',
+    3: '结束',
+    4: '目标'
+};
+
 var g_sides = {
     1: '联盟',
     2: '部落',

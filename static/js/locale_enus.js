@@ -1788,6 +1788,13 @@ var g_quest_types = {
     89: 'Raid (25)'
 };
 
+var g_quest_indicators = {
+    1: 'Category',
+    2: 'Starts',
+    3: 'Ends',
+    4: 'Objectives'
+};
+
 var g_sides = {
     1: 'Alliance',
     2: 'Horde',
