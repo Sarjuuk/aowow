@@ -41,6 +41,8 @@ class DBCReader
     private string $tableName   = '';
     private array  $dataBuffer  = [];
     private array  $fileRefs    = [];
+    private array  $rowIds      = [];                       // merged record ids, if locale files differ in records or their order
+    private array  $rowIdx      = [];                       // [locId => [id => rowIdx]]
     private array  $format      = [];
     private string $recordFmt   = '';
     private array  $macro       = array(
@@ -181,11 +183,18 @@ class DBCReader
                     $tests[$field] = $fileRef->{$field};
                 else if ($val != $fileRef->{$field})
                 {
+                    // records with an id can still be matched across locales
+                    if ($field == 'nRows' && in_array('n', $this->format))
+                        continue;
+
                     CLI::write('some DBCs have different '.$field.': '.CLI::bold($val).' <> '.CLI::bold($fileRef->{$field}).' respectively. cannot merge!', CLI::LOG_ERROR);
                     return;
                 }
             }
         }
+
+        if (count($this->fileRefs) > 1 && in_array('n', $this->format))
+            $this->mapRows();
 
         $this->error = false;
     }
@@ -235,7 +244,48 @@ class DBCReader
 
     private function endClean() : void
     {
-        unset($this->fileRefs, $this->dataBuffer);
+        unset($this->fileRefs, $this->dataBuffer, $this->rowIds, $this->rowIdx);
+    }
+
+    private function mapRows() : void
+    {
+        $offset = 0;
+        foreach ($this->format as $name => $type)
+        {
+            if ($type == 'n')
+                break;
+
+            $offset += ($type == 'X' || $type == 'b') ? 1 : 4;
+        }
+
+        $idFmt   = ($offset ? Primitive::PACK_FMT.$offset.'/' : '').$this->unpackFmt['n'].'id';
+        $fileIds = [];
+        foreach ($this->fileRefs as $locId => $dbcFile)
+        {
+            $fileIds[$locId] = [];
+            for ($i = 0; $i < $dbcFile->nRows; $i++)
+                $fileIds[$locId][] = $dbcFile->readRecord($idFmt, $i)['id'];
+        }
+
+        // same records in the same order - merge by position
+        $base = reset($fileIds);
+        if (!array_filter($fileIds, fn($x) => $x !== $base))
+            return;
+
+        $allIds = [];
+        foreach ($fileIds as $locId => $ids)
+        {
+            $this->rowIdx[$locId] = array_flip($ids);
+            $allIds += $this->rowIdx[$locId];
+        }
+
+        $this->rowIds = array_keys($allIds);
+
+        CLI::write('some DBCs have different or differently ordered records. merging '.$this->file.'.dbc by '.CLI::bold($name).'.', CLI::LOG_WARN);
+
+        foreach ($this->rowIdx as $locId => $rows)
+            if ($missing = array_keys(array_diff_key($allIds, $rows)))
+                CLI::write(' - '.CLI::bold(Locale::from($locId)->name).' is missing '.count($missing).' of '.count($allIds).' records: '.implode(', ', array_slice($missing, 0, 10)).(count($missing) > 10 ? ', ...' : ''), CLI::LOG_WARN);
     }
 
     private function createTable() : void
@@ -307,7 +357,7 @@ class DBCReader
 
     private function read() : void
     {
-        $nRows = reset($this->fileRefs)->nRows;             // set to actual value once we have a file handle
+        $nRows = $this->rowIds ? count($this->rowIds) : reset($this->fileRefs)->nRows;
 
         for ($i = 0; $i < $nRows; $i++)
         {
@@ -317,8 +367,11 @@ class DBCReader
 
             foreach ($this->fileRefs as $locId => $dbcFile)
             {
-                // note that the file pointer is already on the first record as the DBCFile reads its own header
-                $row = $dbcFile->readRecord($this->recordFmt);
+                $rowIdx = $this->rowIds ? ($this->rowIdx[$locId][$this->rowIds[$i]] ?? null) : $i;
+                if ($rowIdx === null)                       // record missing in this locale
+                    continue;
+
+                $row = $dbcFile->readRecord($this->recordFmt, $rowIdx);
 
                 foreach ($row as $name => $value)
                 {

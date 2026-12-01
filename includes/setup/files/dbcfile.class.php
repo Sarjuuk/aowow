@@ -47,8 +47,11 @@ class DBCFile extends BinaryFile
         }
     }
 
-    public function readRecord(string $colFmt = "V*") : array
+    public function readRecord(string $colFmt = "V*", ?int $idx = null) : array
     {
+        if ($idx !== null)
+            $this->seek(strlen(self::MAGIC) + self::HEADER_SIZE + $this->recordSize * $idx);
+
         return unpack($colFmt, $this->read($this->recordSize));
     }
 
