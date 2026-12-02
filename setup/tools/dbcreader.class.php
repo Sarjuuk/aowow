@@ -60,7 +60,7 @@ class DBCReader
         'u' => UInt32::PACK_FMT,                            // u - unsigned int, 4 bytes
         'U' => UInt32::PACK_FMT,                            // U - unsigned int, 4 bytes, sql index
         'b' => UInt8::PACK_FMT,                             // b - unsigned char, 1 byte
-        'd' => Primitive::PACK_FMT.'4',                     // d - ordered by this field, not included in array
+        'd' => Primitive::PACK_FMT.'4',                     // d - record id, used to match records between locales, not included in array
         'n' => UInt32::PACK_FMT                             // n - unsigned int, 4 bytes, sql primary key
     );
 
