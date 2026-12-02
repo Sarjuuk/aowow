@@ -41,7 +41,7 @@ class DBCReader
     private string $tableName   = '';
     private array  $dataBuffer  = [];
     private array  $fileRefs    = [];
-    private array  $rowIds      = [];                       // merged record ids, if locale files differ in records or their order
+    private array  $rowIds      = [];                       // record ids, if locale files differ in record order
     private array  $rowIdx      = [];                       // [locId => [id => rowIdx]]
     private array  $format      = [];
     private string $recordFmt   = '';
@@ -174,6 +174,7 @@ class DBCReader
 
         // check if DBCs are identical
 
+        $hasId = array_intersect(['n', 'd'], $this->format);
         $tests = ['nRows' => null, 'nCols' => null, 'recordSize' => null];
         foreach ($this->fileRefs as $fileRef)
         {
@@ -183,8 +184,8 @@ class DBCReader
                     $tests[$field] = $fileRef->{$field};
                 else if ($val != $fileRef->{$field})
                 {
-                    // records with an id can still be matched across locales
-                    if ($field == 'nRows' && in_array('n', $this->format))
+                    // mapRows() rejects these and lists the missing ids
+                    if ($field == 'nRows' && $hasId)
                         continue;
 
                     CLI::write('some DBCs have different '.$field.': '.CLI::bold($val).' <> '.CLI::bold($fileRef->{$field}).' respectively. cannot merge!', CLI::LOG_ERROR);
@@ -193,8 +194,8 @@ class DBCReader
             }
         }
 
-        if (count($this->fileRefs) > 1 && in_array('n', $this->format))
-            $this->mapRows();
+        if (count($this->fileRefs) > 1 && $hasId && !$this->mapRows())
+            return;
 
         $this->error = false;
     }
@@ -247,12 +248,12 @@ class DBCReader
         unset($this->fileRefs, $this->dataBuffer, $this->rowIds, $this->rowIdx);
     }
 
-    private function mapRows() : void
+    private function mapRows() : bool
     {
         $offset = 0;
         foreach ($this->format as $name => $type)
         {
-            if ($type == 'n')
+            if ($type == 'n' || $type == 'd')
                 break;
 
             $offset += ($type == 'X' || $type == 'b') ? 1 : 4;
@@ -270,7 +271,7 @@ class DBCReader
         // same records in the same order - merge by position
         $base = reset($fileIds);
         if (!array_filter($fileIds, fn($x) => $x !== $base))
-            return;
+            return true;
 
         $allIds = [];
         foreach ($fileIds as $locId => $ids)
@@ -279,13 +280,26 @@ class DBCReader
             $allIds += $this->rowIdx[$locId];
         }
 
-        $this->rowIds = array_keys($allIds);
-
-        CLI::write('some DBCs have different or differently ordered records. merging '.$this->file.'.dbc by '.CLI::bold($name).'.', CLI::LOG_WARN);
-
+        // no duplicate ids and no rows beyond the shared ones
+        $match = !array_filter($fileIds, fn($x) => count($x) != count($allIds));
         foreach ($this->rowIdx as $locId => $rows)
             if ($missing = array_keys(array_diff_key($allIds, $rows)))
-                CLI::write(' - '.CLI::bold(Locale::from($locId)->name).' is missing '.count($missing).' of '.count($allIds).' records: '.implode(', ', array_slice($missing, 0, 10)).(count($missing) > 10 ? ', ...' : ''), CLI::LOG_WARN);
+            {
+                $match = false;
+                CLI::write($this->file.'.dbc: '.CLI::bold(Locale::from($locId)->name).' is missing '.count($missing).' of '.count($allIds).' records: '.implode(', ', array_slice($missing, 0, 10)).(count($missing) > 10 ? ', ...' : ''), CLI::LOG_ERROR);
+            }
+
+        if (!$match)
+        {
+            CLI::write($this->file.'.dbc has different or duplicate records across locales. cannot merge!', CLI::LOG_ERROR);
+            return false;
+        }
+
+        $this->rowIds = array_keys($allIds);
+
+        CLI::write('some DBCs have differently ordered records. merging '.$this->file.'.dbc by '.CLI::bold($name).'.', CLI::LOG_WARN);
+
+        return true;
     }
 
     private function createTable() : void
@@ -367,10 +381,7 @@ class DBCReader
 
             foreach ($this->fileRefs as $locId => $dbcFile)
             {
-                $rowIdx = $this->rowIds ? ($this->rowIdx[$locId][$this->rowIds[$i]] ?? null) : $i;
-                if ($rowIdx === null)                       // record missing in this locale
-                    continue;
-
+                $rowIdx = $this->rowIds ? $this->rowIdx[$locId][$this->rowIds[$i]] : $i;
                 $row = $dbcFile->readRecord($this->recordFmt, $rowIdx);
 
                 foreach ($row as $name => $value)
