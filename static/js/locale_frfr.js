@@ -2965,6 +2965,8 @@ var LANG = {
     button_selectall:    "Sélectionner tout",
     button_upgrades:     "Trouver des améliorations",
     button_viewin3d:     "Voir en 3D",
+    button_hide3d:       "Masquer le modèle 3D",
+    button_show3d:       "Afficher le modèle 3D",
     button_markup:       "Marge",
     button_link:         "Lien",
 
@@ -3009,6 +3011,9 @@ var LANG = {
     message_noscreenshot:         "Veuillez sélectionner la capture d'écran à envoyer.",
     message_novideo:              "Veuillez entrer des informations valide pour le vidéo.",
     message_nothingtoviewin3d:    "Aucun objets qui ont été sélectionnés ne peuvent être vus en 3D.",
+    message_no3dmodel:            "Aucun modèle 3D disponible.",
+    message_nowebgl:              "WebGL n'est pas disponible dans ce navigateur.",
+    message_rotatezoom3d:         "Faites glisser pour pivoter, défilez pour zoomer",
     message_passwordmin:          "Votre mot de passe doit faire au moins 6 caractères de long.",
     message_passwordsdonotmatch:  "Les mots de passe ne correspondent pas.",
     message_savebeforeexit:       "Vous allez perdre tous les changements non sauvegarder que vous avez fait.",

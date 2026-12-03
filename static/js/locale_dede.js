@@ -2964,6 +2964,8 @@ var LANG = {
     button_selectall:    "Alles auswählen",
     button_upgrades:     "Verbesserungen finden",
     button_viewin3d:     "3D-Ansicht",
+    button_hide3d:       "3D-Modell ausblenden",
+    button_show3d:       "3D-Modell anzeigen",
     button_markup:       "Markup",
     button_link:         "Link",
 
@@ -3008,6 +3010,9 @@ var LANG = {
     message_noscreenshot:         "Wählt bitte den Screenshot aus, den Ihr hochladen möchtet.",
     message_novideo:              "Bitte gebt gültige Videoinformationen ein.",
     message_nothingtoviewin3d:    "Es wurden keine Gegenstände ausgewählt, die in 3D angezeigt werden können.",
+    message_no3dmodel:            "Kein 3D-Modell verfügbar.",
+    message_nowebgl:              "WebGL ist in diesem Browser nicht verfügbar.",
+    message_rotatezoom3d:         "Zum Drehen ziehen, zum Zoomen scrollen",
     message_passwordmin:          "Euer Kennwort muss mindestens 6 Zeichen lang sein.",
     message_passwordsdonotmatch:  "Die Kennwörter stimmen nicht überein.",
     message_savebeforeexit:       "Ihr werdet alle ungespeicherten Änderungen verlieren.",
