@@ -33,38 +33,52 @@ class DBCReader
     private const string INI_FILE_PATH   = 'setup/tools/dbc/%s.ini';
     private const int    MAX_INSERT_ROWS = 500;
 
-    public  const string DEFAULT_WOW_BUILD = '12340';
+    private const int COL_FLAG_NONE        = 0x00;
+    private const int COL_FLAG_LOCALIZED   = 0x01;
+    private const int COL_FLAG_EXCLUDED    = 0x02;
+    private const int COL_FLAG_PRIMARY_KEY = 0x04;
+    private const int COL_FLAG_INDEX       = 0x08;
+
+    public const int ERR_NONE     = 0;
+    public const int ERR_WARNING  = 1;
+    public const int ERR_CRITICAL = 2;
+
+    public const string DEFAULT_WOW_BUILD = '12340';
 
     private bool   $isGameTable = false;
     private bool   $isLocalized = false;
     private bool   $isTempTable = true;
     private string $tableName   = '';
     private array  $dataBuffer  = [];
+    /** @var DBCFile[] */
     private array  $fileRefs    = [];
+    /** @var array<string, array{string, Primitive, ?int, int}> packFmt => [coldDef, dataType, repeats, flags] */
     private array  $format      = [];
     private string $recordFmt   = '';
-    private array  $macro       = array(
+    private array  $locMacros   = array(
         'LOC'   => 'sxsssxsxsxxxxxxxx',                     // pre 4.x locale block (in use)
         'X_LOC' => 'xxxxxxxxxxxxxxxxx'                      // pre 4.x locale block (unused)
     );
+
+    /** @var array<string, array{Primitive, ?int, int}> coldDef => [dataType, repeats, flags] */
     private array  $unpackFmt   = array(                    // Supported format characters:
-        'x' => Primitive::PACK_FMT.'4',                     // x - not used/unknown, 4 bytes
-        'X' => Primitive::PACK_FMT,                         // X - not used/unknown, 1 byte
-        's' => UInt32::PACK_FMT,                            // s - string block index, 4 bytes
-        'S' => UInt32::PACK_FMT,                            // S - string block index, 4 bytes - localized; autofill
-        'f' => Double::PACK_FMT,                            // f - float, 4 bytes (rounded to 4 digits after comma)
-        'i' => Int32::PACK_FMT,                             // i - signed int, 4 bytes
-        'I' => Int32::PACK_FMT,                             // I - signed int, 4 bytes, sql index
-        'u' => UInt32::PACK_FMT,                            // u - unsigned int, 4 bytes
-        'U' => UInt32::PACK_FMT,                            // U - unsigned int, 4 bytes, sql index
-        'b' => UInt8::PACK_FMT,                             // b - unsigned char, 1 byte
-        'd' => Primitive::PACK_FMT.'4',                     // d - ordered by this field, not included in array
-        'n' => UInt32::PACK_FMT                             // n - unsigned int, 4 bytes, sql primary key
+        'x' => [Primitive::class,    4, self::COL_FLAG_EXCLUDED],                              // x - not used/unknown, 4 bytes
+        'X' => [Primitive::class, null, self::COL_FLAG_EXCLUDED],                              // X - not used/unknown, 1 byte
+        's' => [UInt32::class,    null, self::COL_FLAG_NONE],                                  // s - string block index, 4 bytes
+        'S' => [UInt32::class,    null, self::COL_FLAG_LOCALIZED],                             // S - string block index, 4 bytes - localized; autofill
+        'f' => [Double::class,    null, self::COL_FLAG_NONE],                                  // f - float, 4 bytes (rounded to 4 digits after comma)
+        'i' => [Int32::class,     null, self::COL_FLAG_NONE],                                  // i - signed int, 4 bytes
+        'I' => [Int32::class,     null, self::COL_FLAG_INDEX],                                 // I - signed int, 4 bytes, sql index
+        'u' => [UInt32::class,    null, self::COL_FLAG_NONE],                                  // u - unsigned int, 4 bytes
+        'U' => [UInt32::class,    null, self::COL_FLAG_INDEX],                                 // U - unsigned int, 4 bytes, sql index
+        'b' => [UInt8::class,     null, self::COL_FLAG_NONE],                                  // b - unsigned char, 1 byte
+        'd' => [UInt32::class,    null, self::COL_FLAG_PRIMARY_KEY | self::COL_FLAG_EXCLUDED], // d - record id, used to match records between locales, not included in array
+        'n' => [UInt32::class,    null, self::COL_FLAG_PRIMARY_KEY],                           // n - unsigned int, 4 bytes, sql primary key
     );
 
     private static array $structs = [];
 
-    public bool $error = true;
+    public private(set) int $error = self::ERR_CRITICAL;
 
     public function __construct(public string $file, array $opts = [], string $wowBuild = self::DEFAULT_WOW_BUILD)
     {
@@ -73,41 +87,56 @@ class DBCReader
         $this->file = strtolower($this->file);
         if (empty(self::$structs[$this->file]))
         {
-            CLI::write('no structure known for '.$this->file.'.dbc, build '.$wowBuild, CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - no structure known for '.$this->file.'.dbc, build '.$wowBuild, CLI::LOG_ERROR);
             return;
         }
 
-        foreach (self::$structs[$this->file] as $name => $type)
+        foreach (self::$structs[$this->file] as $name => $colDef)
         {
             // resolove locale macro
-            if (isset($this->macro[$type]))
+            if (isset($this->locMacros[$colDef]))
             {
-                $this->isLocalized = true;
-                for ($i = 0; $i < strlen($this->macro[$type]); $i++)
+                for ($i = 0; $i < strlen($this->locMacros[$colDef]); $i++)
                 {
-                    $this->format[$name.'_loc'.$i] = $this->macro[$type][$i];
-                    $this->recordFmt .= '/'.$this->unpackFmt[$this->macro[$type][$i]].$name.'_loc'.$i;
+                    $cDef = $this->locMacros[$colDef][$i];
+                    [$type, $repeats, $flags] = $this->unpackFmt[$cDef];
+
+                    $this->format[$name.'_loc'.$i] = [$cDef, $type, $repeats, $flags | self::COL_FLAG_LOCALIZED];
+                    $this->recordFmt .= '/'.$type::PACK_FMT.($repeats ?? '');
+                    if (($flags & self::COL_FLAG_PRIMARY_KEY) || !($flags & self::COL_FLAG_EXCLUDED))
+                        $this->recordFmt .= $name.'_loc'.$i;
                 }
             }
-            else if (!isset($this->unpackFmt[$type]))
+            else if (!isset($this->unpackFmt[$colDef]))
             {
-                CLI::write('unknown format parameter '.CLI::bold($type).' at for field '.CLI::bold($name).' in format string', CLI::LOG_ERROR);
+                CLI::write(__METHOD__.' - unknown format parameter '.CLI::bold($colDef).' at for field '.CLI::bold($name).' in format string', CLI::LOG_ERROR);
                 return;
             }
             else
             {
-                $this->format[$name] = $type;
-                $this->recordFmt .= '/'.$this->unpackFmt[$type];
-                if ($type !== 'x' && $type !== 'X')
-                    $this->recordFmt .= $name;
+                [$type, $repeats, $flags] = $this->unpackFmt[$colDef];
 
-                if ($type === 'S')
-                    $this->isLocalized = true;
+                $this->format[$name] = [$colDef, $type, $repeats, $flags];
+                $this->recordFmt .= '/'.$type::PACK_FMT.($repeats ?? '');
+                if (($flags & self::COL_FLAG_PRIMARY_KEY) || !($flags & self::COL_FLAG_EXCLUDED))
+                    $this->recordFmt .= $name;
             }
         }
 
-        // Optimizing unpack string: 'x/x/x/x/x/x' => 'x6'
-        $this->recordFmt = preg_replace_callback('/x(\/x)+/i', fn($m) => 'x'.((strlen($m[0]) + 1) / 2), substr($this->recordFmt, 1));
+        if (!array_filter($this->format, fn($x) => !($x[3] & self::COL_FLAG_EXCLUDED)))
+        {
+            CLI::write(__METHOD__.' - DBC structure for '.$this->file.'.dbc, build '.$wowBuild.' has no readable columns set.', CLI::LOG_ERROR);
+            return;
+        }
+
+        if (!is_null(array_find($this->format, fn($x) => $x[3] & self::COL_FLAG_LOCALIZED)))
+            $this->isLocalized = true;
+
+        // Optimizing unpack string: 'x4/x/x' => 'x6'
+        $this->recordFmt = preg_replace_callback('/x\d*(?:\/x\d*)+/i', function ($m) {
+            preg_match_all('/x(\d*)/i', $m[0], $repeats);
+            return 'x'.array_sum(array_map(fn($x) => $x ?: 1, $repeats[1]));
+        }, substr($this->recordFmt, 1));
 
         if (is_bool($opts['temporary']))
             $this->isTempTable = $opts['temporary'];
@@ -119,7 +148,7 @@ class DBCReader
 
         // gameTable-DBCs don't have an index and are accessed through value order
         // allas, you cannot do this with mysql, so we add a 'virtual' index
-        $this->isGameTable = array_values($this->format) == ['f'] && substr($this->file, 0, 2) == 'gt';
+        $this->isGameTable = array_values(array_column($this->format, 0)) == ['f'] && substr($this->file, 0, 2) == 'gt';
 
         $foundMask = 0x0;
         foreach (CLISetup::$locales as $loc)
@@ -136,71 +165,87 @@ class DBCReader
                 $dbcFile = new DBCFile($fullPath);
                 if ($dbcFile->error)
                 {
-                    CLI::write($dbcFile->error, CLI::LOG_ERROR);
+                    CLI::write(__METHOD__.' - '.$dbcFile->error, CLI::LOG_ERROR);
                     unset($dbcFile);
                     continue;
                 }
 
                 if ($dbcFile->nCols != count($this->format))
                 {
-                    CLI::write('incorrect format specified for file '.$this->file.' - expected fields: '.count($this->format).' read fields: '.$dbcFile->nCols, CLI::LOG_ERROR);
+                    CLI::write(__METHOD__.' - incorrect format specified for file '.$this->file.' - expected fields: '.count($this->format).' read fields: '.$dbcFile->nCols, CLI::LOG_ERROR);
                     unset($dbcFile);
                     continue;
                 }
 
                 $recSize = 0;
-                foreach ($this->format as $ch)
-                    $recSize += ($ch == 'X' || $ch == 'b') ? 1 : 4;
+                foreach ($this->format as [, $type, $repeats, ])
+                    $recSize += ($type::SIZE * ($repeats ?? 1));
 
                 if ($recSize != $dbcFile->recordSize)
                 {
-                    CLI::write('format string size ('.$recSize.') for file '.$this->file.' does not match actual size ('.$dbcFile->recordSize.')', CLI::LOG_ERROR);
+                    CLI::write(__METHOD__.' - format string size ('.$recSize.') for file '.$this->file.' does not match actual size ('.$dbcFile->recordSize.')', CLI::LOG_ERROR);
                     unset($dbcFile);
                     continue;
                 }
 
                 $this->fileRefs[$loc->value] = $dbcFile;
                 $foundMask |= (1 << $loc->value);
+
+                if (!$this->isLocalized)                    // one match is enough
+                    break 2;
             }
         }
 
         if (!$this->fileRefs)
         {
-            CLI::write('no suitable files found for '.$this->file.'.dbc, aborting.', CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - no suitable files found for '.$this->file.'.dbc, aborting.', CLI::LOG_ERROR);
             return;
         }
 
-        // check if DBCs are identical
-
-        $tests = ['nRows' => null, 'nCols' => null, 'recordSize' => null];
-        foreach ($this->fileRefs as $fileRef)
+        // check DBC structural identity
+        if (count($this->fileRefs) > 1)
         {
-            foreach ($tests as $field => $val)
+            $hasId = array_find($this->format, fn($x) => $x[3] & self::COL_FLAG_PRIMARY_KEY) !== null;
+            $tests = ['nRows' => null, 'nCols' => null, 'recordSize' => null];
+            foreach ($this->fileRefs as $fileRef)
             {
-                if ($val === null)
-                    $tests[$field] = $fileRef->{$field};
-                else if ($val != $fileRef->{$field})
+                foreach ($tests as $field => $val)
                 {
-                    CLI::write('some DBCs have different '.$field.': '.CLI::bold($val).' <> '.CLI::bold($fileRef->{$field}).' respectively. cannot merge!', CLI::LOG_ERROR);
-                    return;
+                    if ($val === null)
+                        $tests[$field] = $fileRef->{$field};
+                    else if ($val != $fileRef->{$field})
+                    {
+                        // mapRows() rejects these and lists the missing ids
+                        if ($field == 'nRows' && $hasId)
+                            continue;
+
+                        CLI::write(__METHOD__.' - some DBCs have different '.$field.': '.CLI::bold($val).' <> '.CLI::bold($fileRef->{$field}).' respectively. cannot merge!', CLI::LOG_ERROR);
+                        return;
+                    }
                 }
+            }
+
+            if ($hasId)
+            {
+                $this->error = $this->mapRows();
+                return;
             }
         }
 
-        $this->error = false;
+        $this->error = self::ERR_NONE;
     }
 
     public function readFile() : bool
     {
-        if (!$this->file || $this->error)
+        if (!$this->file || $this->error >= self::ERR_CRITICAL)
             return false;
 
         $this->createTable();
 
         if ($this->isLocalized)
-            CLI::write(' - DBC: reading and merging '.$this->file.'.dbc for locales '.Lang::concat(array_keys($this->fileRefs), callback: fn($x) => CLI::bold(Locale::from($x)->name)));
+            CLI::write(' - DBCReader: reading and merging '.$this->file.'.dbc for locales '.Lang::concat(array_keys($this->fileRefs), callback: fn($x) => CLI::bold(Locale::from($x)->name)));
         else
-            CLI::write(' - DBC: reading '.$this->file.'.dbc');
+            CLI::write(' - DBCReader: reading '.$this->file.'.dbc');
 
         $this->read();
 
@@ -226,7 +271,7 @@ class DBCReader
 
         if (!file_exists($structFile))
         {
-            CLI::write('no structure file found for wow build '.$wowBuild, CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - no structure file found for wow build '.$wowBuild, CLI::LOG_ERROR);
             return;
         }
 
@@ -238,9 +283,57 @@ class DBCReader
         unset($this->fileRefs, $this->dataBuffer);
     }
 
+    private function mapRows() : int
+    {
+        $offset = 0;
+        $name   = '';
+
+        foreach ($this->format as $name => [, $type, $repeats, $flags])
+        {
+            if ($flags & self::COL_FLAG_PRIMARY_KEY)
+                break;
+
+            $offset += ($type::SIZE * ($repeats ?? 1));
+        }
+
+        $idFmt   = ($offset ? Primitive::PACK_FMT.$offset.'/' : '').UInt32::PACK_FMT.'id';
+        $fileIds = [];
+        foreach ($this->fileRefs as $locId => $dbcFile)
+        {
+            $dbcFile->seekFirstRecord();
+            $fileIds[$locId] = [];
+            for ($i = 0; $i < $dbcFile->nRows; $i++)
+                $fileIds[$locId][] = $dbcFile->readRecord($idFmt)['id'];
+        }
+
+        // same records in the same order - merge by position
+        $base = reset($fileIds);
+        if (!array_filter($fileIds, fn($x) => $x !== $base))
+            return self::ERR_NONE;
+
+        $allIds = $rowIdx = [];
+        foreach ($fileIds as $locId => $ids)
+        {
+            $rowIdx[$locId] = array_flip($ids);
+            $allIds += $rowIdx[$locId];
+        }
+
+        // no duplicate ids and no rows beyond the shared ones
+        foreach ($rowIdx as $locId => $rows)
+            if ($missing = array_keys(array_diff_key($allIds, $rows)))
+                CLI::write(__METHOD__.' - '.$this->file.'.dbc: '.CLI::bold(Locale::from($locId)->name).' is missing '.count($missing).' of '.count($allIds).' records: '.implode(', ', array_slice($missing, 0, 10)).(count($missing) > 10 ? ', ...' : ''), CLI::LOG_WARN);
+
+        if (array_filter($fileIds, fn($x) => count($x) != count($allIds)))
+            CLI::write(__METHOD__.' - '.$this->file.'.dbc has different or duplicate records across locales!', CLI::LOG_WARN);
+
+        CLI::write(__METHOD__.' - some DBCs have differently ordered records. merging '.$this->file.'.dbc by '.CLI::bold($name).'.', CLI::LOG_WARN);
+
+        return self::ERR_WARNING;
+    }
+
     private function createTable() : void
     {
-        if ($this->error)
+        if ($this->error >= self::ERR_CRITICAL)
             return;
 
         $pKey    = '';
@@ -253,31 +346,25 @@ class DBCReader
             $pKey   = 'idx';
         }
 
-        foreach ($this->format as $name => $type)
+        foreach ($this->format as $name => [$colDef, , , $flags])
         {
-            $query .= match($type)
+            $query .= match($colDef)
             {
                 'f'           => '`'.$name.'` FLOAT NOT NULL, ',
                 's'           => '`'.$name.'` TEXT NULL, ',
                 'b'           => '`'.$name.'` TINYINT UNSIGNED NOT NULL, ',
                 'i', 'I', 'n' => '`'.$name.'` INT SIGNED NOT NULL, ',
                 'u', 'U'      => '`'.$name.'` INT UNSIGNED NOT NULL, ',
-                'S'           => (function ($n) {
-                                     $buf = '';
-                                     for ($l = 0; $l < strlen($this->macro['LOC']); $l++)
-                                         if ($this->macro['LOC'][$l] == 's')
-                                             $buf .= '`'.$n.'_loc'.$l.'` TEXT NULL, ';
-                                     return $buf;
-                                 })($name),
+                'S'           => array_map(fn($x) => '`'.$name.'_loc'.$x.'` TEXT NULL, ', array_keys(array_filter(str_split($this->locMacros['LOC']), fn($x) => $x == 's'))),
                 default       => ''                         // 'x', 'X', 'd'
             };
 
-            if ($this->isGameTable)
+            if ($this->isGameTable || $flags & self::COL_FLAG_EXCLUDED)
                 continue;
 
-            if ($type == 'I' || $type == 'U')
+            if ($flags & self::COL_FLAG_INDEX)
                 $indizes[] = $name;
-            if ($type == 'n')
+            else if ($flags & self::COL_FLAG_PRIMARY_KEY)
                 $pKey = $name;
         }
 
@@ -297,57 +384,72 @@ class DBCReader
 
     private function writeToDB() : void
     {
-        if (!$this->dataBuffer || $this->error)
+        if (!$this->dataBuffer || $this->error >= self::ERR_CRITICAL)
             return;
 
-        DB::Aowow()->qry('INSERT INTO %n %m', $this->tableName, $this->dataBuffer);
+        $i = 0;
+        $j = ceil(count($this->dataBuffer) / self::MAX_INSERT_ROWS);
+        do
+        {
+            $insert = [];
+            foreach (array_keys(current($this->dataBuffer)) as $n)
+                $insert[$n] = array_slice(array_column($this->dataBuffer, $n), $i * self::MAX_INSERT_ROWS, self::MAX_INSERT_ROWS);
+
+            CLI::write('   * inserting batch '.($i + 1).' / '.$j, tmpRow: true);
+            DB::Aowow()->qry('INSERT INTO %n %m', $this->tableName, $insert);
+        }
+        while (count($this->dataBuffer) > ++$i * self::MAX_INSERT_ROWS);
 
         $this->dataBuffer = [];
     }
 
     private function read() : void
     {
-        $nRows = reset($this->fileRefs)->nRows;             // set to actual value once we have a file handle
-
-        for ($i = 0; $i < $nRows; $i++)
+        foreach ($this->fileRefs as $locId => $dbcFile)
         {
-            // add 'virtual' enumerator for gt*-dbcs
-            if ($this->isGameTable)
-                $this->dataBuffer['idx'][$i] = $i;
+            $dbcFile->seekFirstRecord();
 
-            foreach ($this->fileRefs as $locId => $dbcFile)
+            for ($i = 0; $i < $dbcFile->nRows; $i++)
             {
-                // note that the file pointer is already on the first record as the DBCFile reads its own header
+                // add 'virtual' enumerator for gt*-dbcs
+                if ($this->isGameTable)
+                    $this->dataBuffer[$i]['idx'] = $i;
+
                 $row = $dbcFile->readRecord($this->recordFmt);
+                if (($_ = array_find_key($this->format, fn($x) => $x[3] & self::COL_FLAG_PRIMARY_KEY)) !== null)
+                    $rowKey = $row[$_];
+                else
+                    $rowKey = $i;
 
                 foreach ($row as $name => $value)
                 {
-                    $type = $this->format[$name];
+                    [$colDef, , , $flags] = $this->format[$name];
+
+                    if ($flags & self::COL_FLAG_EXCLUDED)
+                        continue;
 
                     // handle locale fields for post 3.3.5a DBCs
-                    if ($type === 'S')
+                    if ($colDef === 'S')
                     {
-                        for ($k = 0; $k < strlen($this->macro['LOC']); $k++)
-                            if ($this->macro['LOC'][$k] === 's')
-                                $this->dataBuffer[$name.'_loc'.$k][$i] ??= null;
+                        for ($k = 0; $k < strlen($this->locMacros['LOC']); $k++)
+                            if ($this->locMacros['LOC'][$k] === 's')
+                                $this->dataBuffer[$rowKey][$name.'_loc'.$k] ??= null;
 
-                        $this->dataBuffer[$name.'_loc'.$locId][$i] ??= $dbcFile->getStringFromBlock($value);
+                        $this->dataBuffer[$rowKey][$name.'_loc'.$locId] ??= $dbcFile->getStringFromBlock($value);
                     }
-                    if (empty($this->dataBuffer[$name][$i]))
+
+                    if ($colDef === 's')
+                        $value = $dbcFile->getStringFromBlock($value);
+
+                    $this->dataBuffer[$rowKey][$name] ??= $value;
+
+                    if (!($flags & self::COL_FLAG_LOCALIZED) && $this->dataBuffer[$rowKey][$name] != $value)
                     {
-                        if ($type == 's')
-                            $this->dataBuffer[$name][$i] ??= $dbcFile->getStringFromBlock($value);
-                        else
-                            $this->dataBuffer[$name][$i] = $value;
+                        CLI::write(__METHOD__.' - localized DBC has conflicting values for idx '.CLI::bold($rowKey).' / field '.CLI::bold($name).' between current locale '.CLI::bold(Locale::tryFrom($locId)->json()).' ['.$value.'] and previous locales ['.$this->dataBuffer[$rowKey][$name].']', CLI::LOG_WARN);
+                        $this->error = max($this->error, self::ERR_WARNING);
                     }
                 }
-
-                if (!$this->isLocalized)                    // one match is enough
-                    break;
             }
-
-            if (count(current($this->dataBuffer)) >= self::MAX_INSERT_ROWS)
-                $this->writeToDB();
         }
 
         $this->writeToDB();

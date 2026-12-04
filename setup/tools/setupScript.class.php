@@ -34,7 +34,9 @@ trait TrDBCcopy
         if ($dbc->error)
             return false;
 
-        return !!$dbc->readFile();
+        $dbc->readFile();
+
+        return !$dbc->error || $dbc->error > LOG_LEVEL_ERROR;
     }
 }
 

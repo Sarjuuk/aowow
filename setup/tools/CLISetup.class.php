@@ -678,7 +678,7 @@ class CLISetup
             return true;
 
         $dbc = new DBCReader($name, ['temporary' => self::getOpt('delete')]);
-        if ($dbc->error)
+        if ($dbc->error >= DBCReader::ERR_CRITICAL)
         {
             CLI::write('CLISetup::loadDBC() - required DBC '.$name.'.dbc not found!', CLI::LOG_ERROR);
             return false;
@@ -690,7 +690,12 @@ class CLISetup
             return false;
         }
 
-        return true;
+        return match ($dbc->error)
+        {
+            DBCReader::ERR_WARNING  => CLI::read(['x' => ['['.CLI::bold('c').']ontinue anyway? ['.CLI::bold('a').']bort step?', true, true, '/c|a/i']], $uiCA) && ($uiCA['x'] ?? '') == 'c',
+            DBCReader::ERR_CRITICAL => false,
+            default                 => true
+        };
     }
 }
 

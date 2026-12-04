@@ -41,7 +41,7 @@ CLISetup::registerUtility(new class extends UtilityScript
                 $opts['tableName'] = $args[0];
 
             $dbc = new DBCReader(strtolower($n), $opts, $args[1] ?: DBCReader::DEFAULT_WOW_BUILD);
-            if ($dbc->error)
+            if ($dbc->error >= DBCReader::ERR_CRITICAL)
             {
                 CLI::write('[dbc] required DBC '.CLI::bold($n).'.dbc not found!', CLI::LOG_ERROR);
                 return false;
