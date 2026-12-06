@@ -213,7 +213,7 @@ class ItemXmlResponse extends TextResponse implements ICache
         if (is_array($langRef[$sc]))
             return $langRef[$sc][0];
 
-        return $langRef[$sc];
+        return $langRef[$sc] ?? '';
     }
 
     public function getCacheKeyComponents() : array

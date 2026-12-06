@@ -2480,7 +2480,6 @@ CREATE TABLE `aowow_quests` (
   `objectiveText4_loc6` text DEFAULT NULL,
   `objectiveText4_loc8` text DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `nextQuestIdChain` (`nextQuestIdChain`),
   KEY `idx_name0` (`name_loc0`),
   KEY `idx_name2` (`name_loc2`),
   KEY `idx_name3` (`name_loc3`),
@@ -2523,7 +2522,12 @@ CREATE TABLE `aowow_quests` (
   KEY `idx_reqsourceitem1` (`reqSourceItemId1`),
   KEY `idx_reqsourceitem2` (`reqSourceItemId2`),
   KEY `idx_reqsourceitem3` (`reqSourceItemId3`),
-  KEY `idx_reqsourceitem4` (`reqSourceItemId4`)
+  KEY `idx_reqsourceitem4` (`reqSourceItemId4`),
+  KEY `idx_breadcrumb` (`breadcrumbForQuestId`),
+  KEY `idx_nextQuest` (`nextQuestId`),
+  KEY `idx_prevQuest` (`prevQuestId`),
+  KEY `idx_exclusiveGroup` (`exclusiveGroup`),
+  KEY `idx_nextChain` (`nextQuestIdChain`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
