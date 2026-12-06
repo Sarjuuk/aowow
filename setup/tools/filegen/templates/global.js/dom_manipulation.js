@@ -185,7 +185,7 @@ function g_onAfterTyping(input, func, delay)
         }
         timerId = setTimeout(func, delay);
     };
-    input.onkeyup = ldsgksdgnlk623;
+    input.oninput = ldsgksdgnlk623;
 }
 
 function g_onClick(el, func)
