@@ -355,7 +355,7 @@ class DBCReader
                 'b'           => '`'.$name.'` TINYINT UNSIGNED NOT NULL, ',
                 'i', 'I', 'n' => '`'.$name.'` INT SIGNED NOT NULL, ',
                 'u', 'U'      => '`'.$name.'` INT UNSIGNED NOT NULL, ',
-                'S'           => array_map(fn($x) => '`'.$name.'_loc'.$x.'` TEXT NULL, ', array_keys(array_filter(str_split($this->locMacros['LOC']), fn($x) => $x == 's'))),
+                'S'           => array_reduce(array_keys(array_filter(str_split($this->locMacros['LOC']), fn($x) => $x == 's')), fn($c, $x) => $c.'`'.$name.'_loc'.$x.'` TEXT NULL, ', ''),
                 default       => ''                         // 'x', 'X', 'd'
             };
 
