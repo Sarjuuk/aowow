@@ -2292,9 +2292,9 @@ CREATE TABLE `aowow_profiler_sync` (
   `realmGUID` int(10) unsigned NOT NULL,
   `type` smallint(5) unsigned NOT NULL,
   `typeId` int(10) unsigned NOT NULL,
-  `requestTime` int(10) unsigned NOT NULL,
   `status` tinyint(3) unsigned NOT NULL,
   `errorCode` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `lastUpdated` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY `realm_realmGUID_type_typeId` (`realm`,`realmGUID`,`type`),
   UNIQUE KEY `type_typeId` (`type`,`typeId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

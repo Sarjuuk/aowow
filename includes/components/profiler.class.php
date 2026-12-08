@@ -263,17 +263,14 @@ class Profiler
 
     private static function queueInsert(int $realmId, int $guid, int $type, int $localId) : void
     {
-        if ($rData = DB::Aowow()->selectRow('SELECT `requestTime` AS "time", `status` FROM ::profiler_sync WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i AND `status` <> %i', $realmId, $guid, $type, $localId, PR_QUEUE_STATUS_WORKING))
+        if ([$status, $lastUpdated] = DB::Aowow()->selectRow('SELECT `status` AS "0", UNIX_TIMESTAMP(`lastUpdated`) AS "1" FROM ::profiler_sync WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i', $realmId, $guid, $type, $localId))
         {
-            // not on already scheduled - recalc time and set status to PR_QUEUE_STATUS_WAITING
-            if ($rData['status'] != PR_QUEUE_STATUS_WAITING)
-            {
-                $newTime = Cfg::get('DEBUG') ? time() : max($rData['time'] + Cfg::get('PROFILER_RESYNC_DELAY'), time());
-                DB::Aowow()->qry('UPDATE ::profiler_sync SET `requestTime` = %i, `status` = %i, `errorCode` = 0 WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i', $newTime, PR_QUEUE_STATUS_WAITING, $realmId, $guid, $type, $localId);
-            }
+            // don't reschedule profiles set READY within PROFILER_RESYNC_DELAY
+            if (!in_array($status, [PR_QUEUE_STATUS_WAITING, PR_QUEUE_STATUS_WORKING]) && ($status != PR_QUEUE_STATUS_READY || Cfg::get('DEBUG') || $lastUpdated + Cfg::get('PROFILER_RESYNC_DELAY') < time()))
+                DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = 0 WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i', PR_QUEUE_STATUS_WAITING, $realmId, $guid, $type, $localId);
         }
         else
-            DB::Aowow()->qry('REPLACE INTO ::profiler_sync (`realm`, `realmGUID`, `type`, `typeId`, `requestTime`, `status`, `errorCode`) VALUES (%i, %i, %i, %i, UNIX_TIMESTAMP(), %i, 0)', $realmId, $guid, $type, $localId, PR_QUEUE_STATUS_WAITING);
+            DB::Aowow()->qry('INSERT INTO ::profiler_sync (`realm`, `realmGUID`, `type`, `typeId`, `status`, `errorCode`) VALUES (%i, %i, %i, %i, %i, 0)', $realmId, $guid, $type, $localId, PR_QUEUE_STATUS_WAITING);
     }
 
     public static function scheduleResync(int $type, int $realmId, int $guid) : int
@@ -343,22 +340,22 @@ class Profiler
         else
         {
             // error out all profiles with status WORKING, that are older than 60sec
-            DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = %i WHERE `status` = %i AND `requestTime` < %i', PR_QUEUE_STATUS_ERROR, PR_QUEUE_ERROR_UNK, PR_QUEUE_STATUS_WORKING, time() - MINUTE);
+            DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = %i WHERE `status` = %i AND `lastUpdated` < NOW() - INTERVAL 1 MINUTE', PR_QUEUE_STATUS_ERROR, PR_QUEUE_ERROR_UNK, PR_QUEUE_STATUS_WORKING);
 
-            $subjectStatus = DB::Aowow()->selectAssoc('SELECT `typeId` AS ARRAY_KEY, `status`, `realm`, `errorCode`, `requestTime` FROM ::profiler_sync WHERE `type` = %i AND `typeId` IN %in', $type, $subjectGUIDs);
-            $queue         = DB::Aowow()->selectCol('SELECT CONCAT(`type`, ":", `typeId`) FROM ::profiler_sync WHERE `status` = %i AND `requestTime` < UNIX_TIMESTAMP() ORDER BY `requestTime` ASC', PR_QUEUE_STATUS_WAITING);
+            $subjectStatus = DB::Aowow()->selectAssoc('SELECT `typeId` AS ARRAY_KEY, `status`, `realm`, `errorCode` FROM ::profiler_sync WHERE `type` = %i AND `typeId` IN %in', $type, $subjectGUIDs);
+            $queue         = DB::Aowow()->selectCol('SELECT CONCAT(`type`, ":", `typeId`) FROM ::profiler_sync WHERE `status` = %i ORDER BY `lastUpdated` ASC', PR_QUEUE_STATUS_WAITING);
             foreach ($subjectGUIDs as $guid)
             {
                 if (empty($subjectStatus[$guid]))           // whelp, thats some error..
                     $response[] = [PR_QUEUE_STATUS_ERROR, 0, 0, PR_QUEUE_ERROR_UNK];
                 else if ($subjectStatus[$guid]['status'] == PR_QUEUE_STATUS_ERROR)
                     $response[] = [PR_QUEUE_STATUS_ERROR, 0, 0, $subjectStatus[$guid]['errorCode']];
-                else if ($subjectStatus[$guid]['requestTime'] > time())
+                else if ($subjectStatus[$guid]['status'] == PR_QUEUE_STATUS_READY)
                     $response[] = [PR_QUEUE_STATUS_READY, 0, 0, 0];
                 else
                     $response[] = array(
                         $subjectStatus[$guid]['status'],
-                        $subjectStatus[$guid]['status'] != PR_QUEUE_STATUS_READY ? Cfg::get('PROFILER_RESYNC_PING') : 0,
+                        Cfg::get('PROFILER_RESYNC_PING'),
                         array_search($type.':'.$guid, $queue) + 1,
                         0,
                         1                                   // nResyncs - unsure about this one
