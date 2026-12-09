@@ -889,7 +889,7 @@ abstract class Util
     public static function mask2bits(int $bitmask, int $offset = 0) : array
     {
         $bits = [];
-        for ($i = 0; $bitmask; ++$i, $bitmask >>= 1)
+        for ($i = 0; $bitmask; ++$i, $bitmask = ($bitmask >> 1) & PHP_INT_MAX)   // logical shift: >> keeps the sign bit, a negative mask never reaches 0
             if ($bitmask & 1)
                 $bits[$i + $offset] = $i + $offset;
 
