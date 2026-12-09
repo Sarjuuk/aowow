@@ -102,12 +102,12 @@ abstract class WorldPosition
             $result = DB::AoWoW()->selectAssoc('SELECT `guid` AS ARRAY_KEY, `mapId`, `mapX`, `mapY` FROM %n WHERE `guid` IN %in', $tbl, $guids);
 
             if ($diff = array_diff($guids, array_keys($result)))
-                trigger_error('WorldPosition::getForGUID - no spawn points for TYPE #'.$type.' GUIDS: '.implode(', ', $diff), E_USER_WARNING);
+                Log::warn('no spawn points for DBType #'.$type.' GUIDS:', $diff);
 
             return $result;
         }
 
-        trigger_error('WorldPosition::getForGUID - unsupported TYPE #'.$type, E_USER_WARNING);
+        Log::warn('unsupported DBType #'.$type);
         return [];
     }
 

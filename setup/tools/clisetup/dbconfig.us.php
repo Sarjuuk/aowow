@@ -85,7 +85,7 @@ CLISetup::registerUtility(new class extends UtilityScript
                     {
                         CLI::write();
                         if (!DB::isConnectable(DB_AUTH) || !$this->test())
-                            CLI::write('[db] auth db not yet set up.', CLI::LOG_ERROR);
+                            CLI::write('[db] auth db not yet set up.', Log::LEVEL_ERROR);
                         else if ($realms = DB::Auth()->selectAssoc('SELECT `id` AS "0", `name` AS "1", `icon` AS "2", `timezone` AS "3", `allowedSecurityLevel` AS "4" FROM realmlist'))
                         {
                             $tbl = [['Realm Id', 'Name', 'Type', 'Region', 'GMLevel', 'Status']];
@@ -114,7 +114,7 @@ CLISetup::registerUtility(new class extends UtilityScript
                             CLI::writeTable($tbl);
                         }
                         else
-                            CLI::write('[db] table `realmlist` is empty.', CLI::LOG_WARN);
+                            CLI::write('[db] table `realmlist` is empty.', Log::LEVEL_WARN);
 
                         CLI::write();
 
@@ -175,7 +175,7 @@ CLISetup::registerUtility(new class extends UtilityScript
                         }
                         else
                         {
-                            CLI::write("[db] edit canceled! returning to list...", CLI::LOG_INFO);
+                            CLI::write("[db] edit canceled! returning to list...", Log::LEVEL_INFO);
                             CLI::write();
                             sleep(1);
                             continue 2;
@@ -184,7 +184,7 @@ CLISetup::registerUtility(new class extends UtilityScript
                 }
                 else
                 {
-                    CLI::write("[db] leaving db config...", CLI::LOG_INFO);
+                    CLI::write("[db] leaving db config...", Log::LEVEL_INFO);
                     CLI::write();
                     break 2;
                 }

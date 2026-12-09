@@ -73,20 +73,20 @@ class Cfg
 
             if ($err = self::validate($value, $flags, $comment))
             {
-                self::throwError('Aowow config '.strtoupper($key).' failed validation and was skipped: '.$err);
+                Log::error('Aowow config '.strtoupper($key).' failed validation and was skipped: '.$err);
                 continue;
             }
 
             if ($flags & self::FLAG_INTERNAL)
             {
-                self::throwError('Aowow config '.strtoupper($key).' is flagged as internaly generated and should not have been set in DB.');
+                Log::error('Aowow config '.strtoupper($key).' is flagged as internaly generated and should not have been set in DB.');
                 continue;
             }
 
             if ($flags & self::FLAG_ON_LOAD_FN)
             {
                 if (!method_exists(__CLASS__, $key))
-                    self::throwError('Aowow config '.strtoupper($key).' flagged for onLoadFN handling, but no handler was set');
+                    Log::error('Aowow config '.strtoupper($key).' flagged for onLoadFN handling, but no handler was set');
                 else
                     self::{$key}($value);
             }
@@ -97,9 +97,9 @@ class Cfg
             self::$store[strtolower($key)] = [$value, $flags, $catg, $default, $comment];
         }
 
-        if (CLI && !count(self::$store))
+        if (!count(self::$store))
         {
-            CLI::write('Cfg::load - aowow_config unexpectedly empty.', CLI::LOG_WARN);
+            Log::error('table ::config unexpectedly empty.');
             return false;
         }
 
@@ -169,7 +169,7 @@ class Cfg
         if (!isset(self::$store[$key]))
         {
             if (self::$isLoaded)
-                self::throwError('cfg not defined: '.strtoupper($key));
+                Log::error('cfg not defined: '.$key);
 
             return null;
         }
@@ -374,14 +374,6 @@ class Cfg
                 $msg .= explode('0m]', $o)[1]."<br />\n";
 
         return $msg;
-    }
-
-    private static function throwError($msg) : void
-    {
-        if (CLI)
-            CLI::write($msg, CLI::LOG_ERROR);
-        else
-            trigger_error($msg, E_USER_WARNING);
     }
 
     private static function useSSL() : bool

@@ -35,7 +35,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         foreach ($query as $n => $q)
         {
-            CLI::write(' - ' . $n . ' start/end-points', CLI::LOG_BLANK, true, true);
+            CLI::write(' - ' . $n . ' start/end-points', Log::LEVEL_ALWAYS, true, true);
 
             $data = DB::World()->selectAssoc($q);
             foreach ($data as $d)

@@ -56,7 +56,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $enchantments = new EnchantmentList(array(['id', array_column($gems, 'enchId')]));
         if ($enchantments->error)
         {
-            CLI::write('[gems] Required table ::itemenchantment seems to be empty!', CLI::LOG_ERROR);
+            CLI::write('[gems] Required table ::itemenchantment seems to be empty!', Log::LEVEL_ERROR);
             CLI::write();
             return false;
         }
@@ -72,7 +72,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             {
                 if (!$enchantments->getEntry($g['enchId']))
                 {
-                    CLI::write('[gems] * could not find enchantment #'.$g['enchId'].' referenced by item #'.$g['itemId'], CLI::LOG_WARN);
+                    CLI::write('[gems] * could not find enchantment #'.$g['enchId'].' referenced by item #'.$g['itemId'], Log::LEVEL_WARN);
                     continue;
                 }
 

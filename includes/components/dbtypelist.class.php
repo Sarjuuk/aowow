@@ -183,7 +183,7 @@ abstract class DBTypeList
                 {
                     // just .. roll with the unparsed, deprecated ARRAY_KEY, hmk?
                     if (isset($this->templates[$row['ARRAY_KEY']]))
-                        trigger_error('GUID for List already in use #'.$row['ARRAY_KEY'].'. Additional occurrence omitted!', E_USER_WARNING);
+                        Log::warn('GUID for List already in use #'.$row['ARRAY_KEY'].'. Additional occurrence omitted!');
                     else
                         $this->templates[$row['ARRAY_KEY']] = (array)$row;
                 }

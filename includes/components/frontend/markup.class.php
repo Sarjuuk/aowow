@@ -177,7 +177,7 @@ class Markup implements \JsonSerializable
             if (property_exists($this, $k))
                 $this->$k = $v;
             else
-                trigger_error(self::class.'::__construct - unrecognized option: ' . $k);
+                Log::warn('unrecognized option:', $k);
         }
 
         $this->__text = $text;
@@ -603,7 +603,7 @@ class Markup implements \JsonSerializable
         }
         catch (\JsonException $e)
         {
-            trigger_error(__METHOD__.' - '.$e->getMessage(), E_USER_WARNING);
+            Log::exception($e);
             return '';
         }
     }

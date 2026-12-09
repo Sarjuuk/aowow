@@ -1831,7 +1831,7 @@ class SpellList extends DBTypeList
             // this should be 0 if all went well
             if ($condBrktCnt > 0)
             {
-                trigger_error('SpellList::handleConditions() - string contains unbalanced condition', E_USER_WARNING);
+                Log::info('string contains unbalanced condition');
                 $condParts[3] = $condParts[3] ?? '';
             }
 

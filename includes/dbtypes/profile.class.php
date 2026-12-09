@@ -502,7 +502,7 @@ class RemoteProfileList extends ProfileList
         // select DB by realm
         if (!$this->selectRealms($miscData))
         {
-            trigger_error('RemoteProfileList::__construct - cannot access any realm.', E_USER_WARNING);
+            Log::warn('cannot access any realm.');
             return;
         }
 
@@ -534,7 +534,7 @@ class RemoteProfileList extends ProfileList
             }
             else
             {
-                trigger_error('char #'.$guid.' belongs to nonexistent realm #'.$r, E_USER_WARNING);
+                Log::info('char #'.$guid.' belongs to nonexistent realm #'.$r);
                 unset($this->templates[$guid]);
                 continue;
             }
@@ -542,7 +542,7 @@ class RemoteProfileList extends ProfileList
             // empty name
             if (!$curTpl['name'])
             {
-                trigger_error('char #'.$guid.' on realm #'.$r.' has empty name.', E_USER_WARNING);
+                Log::info('char #'.$guid.' on realm #'.$r.' has empty name.');
                 unset($this->templates[$guid]);
                 continue;
             }

@@ -19,7 +19,7 @@ class AdminSiteconfigActionUpdateResponse extends TextResponse
     {
         if (!$this->assertGET('key', 'val'))
         {
-            trigger_error('AdminSiteconfigActionUpdateResponse - malformed request received', E_USER_EE_USER_WARNINGRROR);
+            Log::info('malformed request received');
             $this->result = Lang::main('intError');
             return;
         }

@@ -30,7 +30,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             if ($out[$s] = $this->$s())
                 continue;
 
-            CLI::write('[statistics] generator '.$s.'() returned empty', CLI::LOG_WARN);
+            CLI::write('[statistics] generator '.$s.'() returned empty', Log::LEVEL_WARN);
             $this->success = false;
         }
 

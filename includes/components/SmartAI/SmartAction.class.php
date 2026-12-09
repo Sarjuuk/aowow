@@ -478,7 +478,7 @@ class SmartAction
                     $this->param[10] = $areaId;
                 // ...whelp
                 else
-                    trigger_error('SmartAction::process - could not resolve teleport target: map:'.$this->param[0].' x:'.$x.' y:'.$y);
+                    Log::info('could not resolve teleport target: map:'.$this->param[0].' x:'.$x.' y:'.$y);
 
                 if ($this->param[10])
                     $this->jsGlobals[Type::ZONE][$this->param[10]] = $this->param[10];
@@ -535,7 +535,7 @@ class SmartAction
                     }
                 }
                 else if (!$this->param[1])
-                    trigger_error('SmartAI::action - action #124 (SmartAction::ACTION_LOAD_EQIPMENT) is malformed');
+                    Log::info('action #124 (SmartAction::ACTION_LOAD_EQIPMENT) is malformed');
 
                 $this->param[10] = Lang::concat($buff);
                 $footer = true;
@@ -713,7 +713,7 @@ class SmartAction
                     }
                 }
                 else
-                    trigger_error('SmartAI::action - could not determine talk source for action #'.$this->type);
+                    Log::info('could not determine talk source for action #'.$this->type);
                 break;
         }
 

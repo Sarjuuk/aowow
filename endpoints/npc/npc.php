@@ -339,7 +339,7 @@ class NpcBaseResponse extends TemplateResponse implements ICache
                 $this->smartAI = $sai->getMarkup();
             }
             else
-                trigger_error('Creature has `AIName`: SmartAI set in template but no SmartAI defined.');
+                Log::info('Creature has `AIName`: SmartAI set in template but no SmartAI defined.');
         }
 
         // consider pooled spawns
@@ -574,7 +574,7 @@ class NpcBaseResponse extends TemplateResponse implements ICache
                 }
             }
             else
-                trigger_error('NPC '.$this->typeId.' is flagged as trainer, but doesn\'t have any spells set', E_USER_WARNING);
+                Log::info('NPC '.$this->typeId.' is flagged as trainer, but doesn\'t have any spells set');
         }
 
         // tab: sells

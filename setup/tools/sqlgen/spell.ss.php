@@ -219,7 +219,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         {
             $newMax = max(array_column($spells, 'id'));
 
-            CLI::write(' * sets '.($lastMax + 1).' - '.$newMax, CLI::LOG_BLANK, true, true);
+            CLI::write(' * sets '.($lastMax + 1).' - '.$newMax, Log::LEVEL_ALWAYS, true, true);
 
             $lastMax = $newMax;
 
@@ -240,7 +240,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         {
             $newMax = max(array_column($spells, 'id'));
 
-            CLI::write(' * sets '.($lastMax + 1).' - '.$newMax, CLI::LOG_BLANK, true, true);
+            CLI::write(' * sets '.($lastMax + 1).' - '.$newMax, Log::LEVEL_ALWAYS, true, true);
 
             $lastMax = $newMax;
 
@@ -629,7 +629,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             // people keep trying to seperate auras with commas
             $a = preg_replace('/[^\d ]/', ' ', $aur, -1, $nErrors);
             if ($nErrors > 0)
-                CLI::write('[spell] creature_template_addon entry #' . CLI::bold($e) . ' has invalid chars in auras string "'. CLI::bold($aur).'"', CLI::LOG_WARN);
+                CLI::write('[spell] creature_template_addon entry #' . CLI::bold($e) . ' has invalid chars in auras string "'. CLI::bold($aur).'"', Log::LEVEL_WARN);
 
             $world = array_merge($world, array_filter(explode(' ', $a)));
         }
@@ -757,7 +757,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             if ($icons)
                 DB::Aowow()->qry('UPDATE ::spell s SET s.`skillLine1` = %i, s.`iconIdAlt` = %i WHERE s.`id` = %i', $icons['skill'], $icons['icon'], $applyId);
             else
-                CLI::write('[spell] '.str_pad('['.$glyphEffect['id'].']', 8).'could not match '.CLI::bold($glyphEffect['name_loc0']).' with affected spells', CLI::LOG_WARN);
+                CLI::write('[spell] '.str_pad('['.$glyphEffect['id'].']', 8).'could not match '.CLI::bold($glyphEffect['name_loc0']).' with affected spells', Log::LEVEL_WARN);
         }
 
         $this->reapplyCCFlags('spell', Type::SPELL);

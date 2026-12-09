@@ -262,7 +262,7 @@ class SpellBaseResponse extends TemplateResponse implements ICache
             foreach ($_ as $idx => $spellId)
             {
                 if (empty($stateData[$spellId]))
-                    trigger_error('Spell #'.$this->typeId.' has nonexistent spell #'.$spellId.' as aura state'.($idx % 2 ? ' not' : ''), E_USER_WARNING);
+                    Log::info('Spell #'.$this->typeId.' has nonexistent spell #'.$spellId.' as aura state'.($idx % 2 ? ' not' : ''));
                 else if ($idx < 2)
                     $this->casterAura[$idx % 2] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
                 else

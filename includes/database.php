@@ -223,11 +223,11 @@ class DB
         MSG;
 
         if (CLI)
-            fwrite(STDERR, $msg);
-        else if (User::isInGroup(U_GROUP_ADMIN) && Cfg::get('DEBUG') >= LOG_LEVEL_INFO)
+            fwrite(STDERR, PHP_EOL.$msg.PHP_EOL);
+        else if (User::isInGroup(U_GROUP_ADMIN) && Cfg::get('LOG_LEVEL') >= Log::LEVEL_ERROR)
             echo PHP_EOL . '<pre>' . $msg . '</pre>' . PHP_EOL;
 
-        trigger_error($evt->result->getMessage(), E_USER_WARNING);
+        Log::exception($evt->result);
     }
 
     public static function profiler(\Dibi\Event $evt/* mixed $self, string $query, mixed $trace */) : void

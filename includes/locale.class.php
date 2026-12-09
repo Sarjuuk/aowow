@@ -175,7 +175,7 @@ enum Locale : int
                 return $l;
 
         // wow, you really fucked up your config mate!
-        trigger_error('Locale::getFallback - there are no valid locales', E_USER_WARNING);
+        Log::error('there are no valid locales');
         return self::EN;
     }
 }

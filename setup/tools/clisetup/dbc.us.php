@@ -43,18 +43,18 @@ CLISetup::registerUtility(new class extends UtilityScript
             $dbc = new DBCReader(strtolower($n), $opts, $args[1] ?: DBCReader::DEFAULT_WOW_BUILD);
             if ($dbc->error >= DBCReader::ERR_CRITICAL)
             {
-                CLI::write('[dbc] required DBC '.CLI::bold($n).'.dbc not found!', CLI::LOG_ERROR);
+                CLI::write('[dbc] required DBC '.CLI::bold($n).'.dbc not found!', Log::LEVEL_ERROR);
                 return false;
             }
 
             if (!$dbc->readFile())
             {
-                CLI::write('[dbc] DBC '.CLI::bold($n).'.dbc could not be written to DB!', CLI::LOG_ERROR);
+                CLI::write('[dbc] DBC '.CLI::bold($n).'.dbc could not be written to DB!', Log::LEVEL_ERROR);
                 return false;
             }
 
             $self = DB::Aowow()->selectCell('SELECT DATABASE()');
-            CLI::write('[dbc] DBC '.CLI::bold($n).'.dbc written to '.CLI::bold('`'.($self ?? 'NULL').'`.`'.$dbc->getTableName().'`').'!', CLI::LOG_OK);
+            CLI::write('[dbc] DBC '.CLI::bold($n).'.dbc written to '.CLI::bold('`'.($self ?? 'NULL').'`.`'.$dbc->getTableName().'`').'!', Log::LEVEL_OK);
         }
 
         return true;

@@ -87,7 +87,7 @@ class DBCReader
         $this->file = strtolower($this->file);
         if (empty(self::$structs[$this->file]))
         {
-            CLI::write(__METHOD__.' - no structure known for '.$this->file.'.dbc, build '.$wowBuild, CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - no structure known for '.$this->file.'.dbc, build '.$wowBuild, Log::LEVEL_ERROR);
             return;
         }
 
@@ -109,7 +109,7 @@ class DBCReader
             }
             else if (!isset($this->unpackFmt[$colDef]))
             {
-                CLI::write(__METHOD__.' - unknown format parameter '.CLI::bold($colDef).' at for field '.CLI::bold($name).' in format string', CLI::LOG_ERROR);
+                CLI::write(__METHOD__.' - unknown format parameter '.CLI::bold($colDef).' at for field '.CLI::bold($name).' in format string', Log::LEVEL_ERROR);
                 return;
             }
             else
@@ -125,7 +125,7 @@ class DBCReader
 
         if (!array_filter($this->format, fn($x) => !($x[3] & self::COL_FLAG_EXCLUDED)))
         {
-            CLI::write(__METHOD__.' - DBC structure for '.$this->file.'.dbc, build '.$wowBuild.' has no readable columns set.', CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - DBC structure for '.$this->file.'.dbc, build '.$wowBuild.' has no readable columns set.', Log::LEVEL_ERROR);
             return;
         }
 
@@ -165,14 +165,14 @@ class DBCReader
                 $dbcFile = new DBCFile($fullPath);
                 if ($dbcFile->error)
                 {
-                    CLI::write(__METHOD__.' - '.$dbcFile->error, CLI::LOG_ERROR);
+                    CLI::write(__METHOD__.' - '.$dbcFile->error, Log::LEVEL_ERROR);
                     unset($dbcFile);
                     continue;
                 }
 
                 if ($dbcFile->nCols != count($this->format))
                 {
-                    CLI::write(__METHOD__.' - incorrect format specified for file '.$this->file.' - expected fields: '.count($this->format).' read fields: '.$dbcFile->nCols, CLI::LOG_ERROR);
+                    CLI::write(__METHOD__.' - incorrect format specified for file '.$this->file.' - expected fields: '.count($this->format).' read fields: '.$dbcFile->nCols, Log::LEVEL_ERROR);
                     unset($dbcFile);
                     continue;
                 }
@@ -183,7 +183,7 @@ class DBCReader
 
                 if ($recSize != $dbcFile->recordSize)
                 {
-                    CLI::write(__METHOD__.' - format string size ('.$recSize.') for file '.$this->file.' does not match actual size ('.$dbcFile->recordSize.')', CLI::LOG_ERROR);
+                    CLI::write(__METHOD__.' - format string size ('.$recSize.') for file '.$this->file.' does not match actual size ('.$dbcFile->recordSize.')', Log::LEVEL_ERROR);
                     unset($dbcFile);
                     continue;
                 }
@@ -198,7 +198,7 @@ class DBCReader
 
         if (!$this->fileRefs)
         {
-            CLI::write(__METHOD__.' - no suitable files found for '.$this->file.'.dbc, aborting.', CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - no suitable files found for '.$this->file.'.dbc, aborting.', Log::LEVEL_ERROR);
             return;
         }
 
@@ -219,7 +219,7 @@ class DBCReader
                         if ($field == 'nRows' && $hasId)
                             continue;
 
-                        CLI::write(__METHOD__.' - some DBCs have different '.$field.': '.CLI::bold($val).' <> '.CLI::bold($fileRef->{$field}).' respectively. cannot merge!', CLI::LOG_ERROR);
+                        CLI::write(__METHOD__.' - some DBCs have different '.$field.': '.CLI::bold($val).' <> '.CLI::bold($fileRef->{$field}).' respectively. cannot merge!', Log::LEVEL_ERROR);
                         return;
                     }
                 }
@@ -271,7 +271,7 @@ class DBCReader
 
         if (!file_exists($structFile))
         {
-            CLI::write(__METHOD__.' - no structure file found for wow build '.$wowBuild, CLI::LOG_ERROR);
+            CLI::write(__METHOD__.' - no structure file found for wow build '.$wowBuild, Log::LEVEL_ERROR);
             return;
         }
 
@@ -321,12 +321,12 @@ class DBCReader
         // no duplicate ids and no rows beyond the shared ones
         foreach ($rowIdx as $locId => $rows)
             if ($missing = array_keys(array_diff_key($allIds, $rows)))
-                CLI::write(__METHOD__.' - '.$this->file.'.dbc: '.CLI::bold(Locale::from($locId)->name).' is missing '.count($missing).' of '.count($allIds).' records: '.implode(', ', array_slice($missing, 0, 10)).(count($missing) > 10 ? ', ...' : ''), CLI::LOG_WARN);
+                CLI::write(__METHOD__.' - '.$this->file.'.dbc: '.CLI::bold(Locale::from($locId)->name).' is missing '.count($missing).' of '.count($allIds).' records: '.implode(', ', array_slice($missing, 0, 10)).(count($missing) > 10 ? ', ...' : ''), Log::LEVEL_WARN);
 
         if (array_filter($fileIds, fn($x) => count($x) != count($allIds)))
-            CLI::write(__METHOD__.' - '.$this->file.'.dbc has different or duplicate records across locales!', CLI::LOG_WARN);
+            CLI::write(__METHOD__.' - '.$this->file.'.dbc has different or duplicate records across locales!', Log::LEVEL_WARN);
 
-        CLI::write(__METHOD__.' - some DBCs have differently ordered records. merging '.$this->file.'.dbc by '.CLI::bold($name).'.', CLI::LOG_WARN);
+        CLI::write(__METHOD__.' - some DBCs have differently ordered records. merging '.$this->file.'.dbc by '.CLI::bold($name).'.', Log::LEVEL_WARN);
 
         return self::ERR_WARNING;
     }
@@ -445,7 +445,7 @@ class DBCReader
 
                     if (!($flags & self::COL_FLAG_LOCALIZED) && $this->dataBuffer[$rowKey][$name] != $value)
                     {
-                        CLI::write(__METHOD__.' - localized DBC has conflicting values for idx '.CLI::bold($rowKey).' / field '.CLI::bold($name).' between current locale '.CLI::bold(Locale::tryFrom($locId)->json()).' ['.$value.'] and previous locales ['.$this->dataBuffer[$rowKey][$name].']', CLI::LOG_WARN);
+                        CLI::write(__METHOD__.' - localized DBC has conflicting values for idx '.CLI::bold($rowKey).' / field '.CLI::bold($name).' between current locale '.CLI::bold(Locale::tryFrom($locId)->json()).' ['.$value.'] and previous locales ['.$this->dataBuffer[$rowKey][$name].']', Log::LEVEL_WARN);
                         $this->error = max($this->error, self::ERR_WARNING);
                     }
                 }

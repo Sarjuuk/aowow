@@ -22,11 +22,11 @@ trait TrDBCcopy
     {
         if (!$this->dbcSourceFiles)
         {
-            CLI::write('[sql] SetupScript '.$this->command.' is set up for DBCcopy but has no source set!', CLI::LOG_ERROR);
+            CLI::write('[sql] SetupScript '.$this->command.' is set up for DBCcopy but has no source set!', Log::LEVEL_ERROR);
             return false;
         }
         else if (count($this->dbcSourceFiles) != 1)
-            CLI::write('[sql] SetupScript '.$this->command.' is set up for DBCcopy but has multiple sources set!', CLI::LOG_WARN);
+            CLI::write('[sql] SetupScript '.$this->command.' is set up for DBCcopy but has multiple sources set!', Log::LEVEL_WARN);
 
         CLI::write('[sql] copying '.$this->dbcSourceFiles[0].'.dbc into aowow_'.$this->command);
 
@@ -36,7 +36,7 @@ trait TrDBCcopy
 
         $dbc->readFile();
 
-        return !$dbc->error || $dbc->error > LOG_LEVEL_ERROR;
+        return !$dbc->error || $dbc->error > Log::LEVEL_ERROR;
     }
 }
 
@@ -50,7 +50,7 @@ trait TrCustomData
         {
             if (DB::Aowow()->qry('UPDATE %n SET %a WHERE id = %i', '::'.$this->getName(), $data, $id) === null)
             {
-                trigger_error('applying custom data to aowow_'.$this->getName().' entry #'.$id.' failed', E_USER_WARNING);
+                Log::error('applying custom data to aowow_'.$this->getName().' entry #'.$id.' failed');
                 $ok = false;
             }
         }
@@ -60,7 +60,7 @@ trait TrCustomData
         {
             if (DB::Aowow()->qry('UPDATE %n SET `cuFlags` = `cuFlags` | %i WHERE id = %i', '::'.$this->getName(), $data, $id) === null)
             {
-                trigger_error('applying custom data to aowow_'.$this->getName().' entry #'.$id.' failed', E_USER_WARNING);
+                Log::error('applying custom data to aowow_'.$this->getName().' entry #'.$id.' failed');
                 $ok = false;
             }
         }
@@ -81,7 +81,7 @@ trait TrTemplateFile
     {
         if (!$this->fileTemplateSrc || count($this->fileTemplateSrc) != count($this->fileTemplateDest))
         {
-            CLI::write('[build] template file definitions missing or malformed', CLI::LOG_ERROR);
+            CLI::write('[build] template file definitions missing or malformed', Log::LEVEL_ERROR);
             $this->success = false;
             return;
         }
@@ -92,7 +92,7 @@ trait TrTemplateFile
 
             if (!file_exists($file))
             {
-                CLI::write('[build] template file is missing - '.CLI::bold($file), CLI::LOG_ERROR);
+                CLI::write('[build] template file is missing - '.CLI::bold($file), Log::LEVEL_ERROR);
                 $this->success = false;
                 return;
             }
@@ -114,7 +114,7 @@ trait TrTemplateFile
                 }
 
                 if (!$i)
-                    CLI::write('[build] template dir is empty - '.CLI::bold($file), CLI::LOG_WARN);
+                    CLI::write('[build] template dir is empty - '.CLI::bold($file), Log::LEVEL_WARN);
             }
             else /* if (is_file($file)) */
             {
@@ -150,7 +150,7 @@ trait TrTemplateFile
                         $content = str_replace('/*setup:'.$func.'*/', $this->$func(), $content);
                     else
                     {
-                        CLI::write('['.$this->getName().'] No function for was registered for placeholder '.$func.'().', CLI::LOG_ERROR);
+                        CLI::write('['.$this->getName().'] No function for was registered for placeholder '.$func.'().', Log::LEVEL_ERROR);
                         $this->success = false;
                         return;
                     }
@@ -165,7 +165,7 @@ trait TrTemplateFile
         if ($content = file_get_contents($file))
             return Cfg::applyToString($content, $this->formatNumbers);
 
-        CLI::write('[build] template file is not readable - '.CLI::bold($file), CLI::LOG_ERROR);
+        CLI::write('[build] template file is not readable - '.CLI::bold($file), Log::LEVEL_ERROR);
         $this->success = false;
         return null;
     }
@@ -222,7 +222,7 @@ trait TrImageProcessor
         foreach (CLISetup::$locales as $loc)
             $locList = array_merge($locList, $loc->gameDirs());
 
-        CLI::write('[img-proc] required resources overview:', CLI::LOG_INFO);
+        CLI::write('[img-proc] required resources overview:', Log::LEVEL_INFO);
 
         $foundCache = [];
         foreach ($this->genSteps as [$subDir, $realPaths, $localized, , ])
@@ -283,7 +283,7 @@ trait TrImageProcessor
         $file = $path.'.png';
         if (CLISetup::fileExists($file))
         {
-            CLI::write('[img-proc] [DEPRECATED] manually converted png file '.$file.' used in place of blp.', CLI::LOG_WARN);
+            CLI::write('[img-proc] [DEPRECATED] manually converted png file '.$file.' used in place of blp.', Log::LEVEL_WARN);
             $result = imagecreatefrompng($file);
         }
 
@@ -294,9 +294,9 @@ trait TrImageProcessor
             {
                 $blp = new BLP2File($file, true);
                 if ($blp->error)
-                    CLI::write($blp->error, CLI::LOG_ERROR);
+                    CLI::write($blp->error, Log::LEVEL_ERROR);
                 else if (!($result = $blp->exportGD()))
-                    CLI::write($blp->error ?: 'UNK BLP2 ERROR', CLI::LOG_ERROR);
+                    CLI::write($blp->error ?: 'UNK BLP2 ERROR', Log::LEVEL_ERROR);
             }
             else
                 $noSrc = true;
@@ -325,7 +325,7 @@ trait TrImageProcessor
             'jpg'   => imagejpeg($outRes, $outFile, self::JPEG_QUALITY),
             'gif'   => imagegif($outRes, $outFile),
             'png'   => imagepng($outRes, $outFile),
-            default => (fn() => !!CLI::write('[img-proc] '.$this->status.' - unsupported file fromat: '.$ext, CLI::LOG_WARN))()
+            default => (fn() => !!CLI::write('[img-proc] '.$this->status.' - unsupported file fromat: '.$ext, Log::LEVEL_WARN))()
         };
 
         unset($outRes);
@@ -333,10 +333,10 @@ trait TrImageProcessor
         if ($success)
         {
             chmod($outFile, Util::FILE_ACCESS);
-            CLI::write('[img-proc] '.$this->status.' - image '.$outFile.' written', CLI::LOG_OK, true, true);
+            CLI::write('[img-proc] '.$this->status.' - image '.$outFile.' written', Log::LEVEL_OK, true, true);
         }
         else
-            CLI::write('[img-proc] '.$this->status.' - could not create image '.$outFile, CLI::LOG_ERROR);
+            CLI::write('[img-proc] '.$this->status.' - could not create image '.$outFile, Log::LEVEL_ERROR);
 
         return $success;
     }
@@ -397,7 +397,7 @@ trait TrComplexImage
                 if (!($sources[$y][$x] = $this->loadImageFile($baseName.$suffix, $noSrcFile)))
                 {
                     if ($noSrcFile)
-                        CLI::write('[img-proc-c] tile '.$baseName.$suffix.'.blp missing.', CLI::LOG_ERROR);
+                        CLI::write('[img-proc-c] tile '.$baseName.$suffix.'.blp missing.', Log::LEVEL_ERROR);
 
                     return null;
                 }
@@ -533,7 +533,7 @@ abstract class SetupScript
             {
                 if (!CLISetup::writeDir($d, $existed))
                 {
-                    CLI::write('[build] could not create directory: '.CLI::bold($d), CLI::LOG_ERROR);
+                    CLI::write('[build] could not create directory: '.CLI::bold($d), Log::LEVEL_ERROR);
                     return false;
                 }
             }
@@ -552,7 +552,7 @@ abstract class SetupScript
                 if (CLISetup::loadDBC($req))
                     continue;
 
-                CLI::write('[sql/build] '. $this->getName() . ' is missing dbc file ' . $req . '. Skipping...', CLI::LOG_ERROR);
+                CLI::write('[sql/build] '. $this->getName() . ' is missing dbc file ' . $req . '. Skipping...', Log::LEVEL_ERROR);
                 return false;
             }
         }
@@ -584,36 +584,36 @@ abstract class SetupScript
         if ($this->dbcSourceFiles)
         {
             sort($this->dbcSourceFiles);
-            CLI::write('Will use client data tables:', CLI::LOG_NONE, false);
+            CLI::write('Will use client data tables:', Log::LEVEL_ALWAYS, false);
             foreach ($this->dbcSourceFiles as $dbc)
-                CLI::write(' * '.$dbc.'.dbc', CLI::LOG_NONE, false);
+                CLI::write(' * '.$dbc.'.dbc', Log::LEVEL_ALWAYS, false);
             CLI::write();
         }
 
         if ($this->worldDependency)
         {
             sort($this->worldDependency);
-            CLI::write('Depends on world db tables:', CLI::LOG_NONE, false);
+            CLI::write('Depends on world db tables:', Log::LEVEL_ALWAYS, false);
             foreach ($this->worldDependency as $tbl)
-                CLI::write(' * '.$tbl, CLI::LOG_NONE, false);
+                CLI::write(' * '.$tbl, Log::LEVEL_ALWAYS, false);
             CLI::write();
         }
 
         if ($this->setupAfter[0])
         {
             sort($this->setupAfter[0]);
-            CLI::write('Requires data generators:', CLI::LOG_NONE, false);
+            CLI::write('Requires data generators:', Log::LEVEL_ALWAYS, false);
             foreach ($this->setupAfter[0] as $sql)
-                CLI::write(' * '.$sql, CLI::LOG_NONE, false);
+                CLI::write(' * '.$sql, Log::LEVEL_ALWAYS, false);
             CLI::write();
         }
 
         if ($this->setupAfter[1])
         {
             sort($this->setupAfter[1]);
-            CLI::write('Requires file generators:', CLI::LOG_NONE, false);
+            CLI::write('Requires file generators:', Log::LEVEL_ALWAYS, false);
             foreach ($this->setupAfter[1] as $build)
-                CLI::write(' * '.$build, CLI::LOG_NONE, false);
+                CLI::write(' * '.$build, Log::LEVEL_ALWAYS, false);
             CLI::write();
         }
 
@@ -625,15 +625,9 @@ abstract class SetupScript
     {
         // reapply flags for community content as these are lost when the table is rebuild
 
-        if (preg_match('/\W/i', $tbl))
-        {
-            trigger_error('[sql] reapplyCCFlags() - invalid table name');
-            return;
-        }
-
-        DB::Aowow()->qry('UPDATE ::'.$tbl.' x, ::comments    y SET x.`cuFlags` = x.`cuFlags` | %i WHERE x.`id` = y.`typeId` AND y.`type` = %i AND y.`flags`  & %i', CUSTOM_HAS_COMMENT,    $type, CC_FLAG_APPROVED);
-        DB::Aowow()->qry('UPDATE ::'.$tbl.' x, ::screenshots y SET x.`cuFlags` = x.`cuFlags` | %i WHERE x.`id` = y.`typeId` AND y.`type` = %i AND y.`status` & %i', CUSTOM_HAS_SCREENSHOT, $type, CC_FLAG_APPROVED);
-        DB::Aowow()->qry('UPDATE ::'.$tbl.' x, ::videos      y SET x.`cuFlags` = x.`cuFlags` | %i WHERE x.`id` = y.`typeId` AND y.`type` = %i AND y.`status` & %i', CUSTOM_HAS_VIDEO,      $type, CC_FLAG_APPROVED);
+        DB::Aowow()->qry('UPDATE %n x, ::comments    y SET x.`cuFlags` = x.`cuFlags` | %i WHERE x.`id` = y.`typeId` AND y.`type` = %i AND y.`flags`  & %i', '::'.$tbl, CUSTOM_HAS_COMMENT,    $type, CC_FLAG_APPROVED);
+        DB::Aowow()->qry('UPDATE %n x, ::screenshots y SET x.`cuFlags` = x.`cuFlags` | %i WHERE x.`id` = y.`typeId` AND y.`type` = %i AND y.`status` & %i', '::'.$tbl, CUSTOM_HAS_SCREENSHOT, $type, CC_FLAG_APPROVED);
+        DB::Aowow()->qry('UPDATE %n x, ::videos      y SET x.`cuFlags` = x.`cuFlags` | %i WHERE x.`id` = y.`typeId` AND y.`type` = %i AND y.`status` & %i', '::'.$tbl, CUSTOM_HAS_VIDEO,      $type, CC_FLAG_APPROVED);
     }
 }
 

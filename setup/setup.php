@@ -29,7 +29,7 @@ else if (!CLISetup::getOpt(1 << CLISetup::OPT_GRP_SETUP | 1 << CLISetup::OPT_GRP
     die(CLISetup::writeCLIHelp());
 
 if (CLISetup::getOpt('delete'))                             // generated with TEMPORARY keyword. Manual deletion is not needed
-    CLI::write('generated dbc_* - tables have been deleted.', CLI::LOG_INFO);
+    CLI::write('generated dbc_* - tables have been deleted.', Log::LEVEL_INFO);
 
 CLISetup::runInitial();
 

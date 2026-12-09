@@ -77,7 +77,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         $j = 0;
         while ($sounds = DB::Aowow()->selectAssoc($query, $j * CLISetup::SQL_BATCH, CLISetup::SQL_BATCH))
         {
-            CLI::write('[sound] * batch #' . ++$j . ' (' . count($sounds) . ')', CLI::LOG_BLANK, true, true);
+            CLI::write('[sound] * batch #' . ++$j . ' (' . count($sounds) . ')', Log::LEVEL_ALWAYS, true, true);
 
             $groupSets = [];
             foreach ($sounds as $s)
@@ -134,14 +134,14 @@ CLISetup::registerSetup("sql", new class extends SetupScript
                     else if ($s['soundFile'.$i])
                     {
                         // todo (low) - file extension may be implied by SoundType, but only two entries (12292, 13401) are affected by this, sooo... eh?
-                        CLI::write('[sound] Group '.str_pad('['.$s['id'].']', 7).' '.CLI::bold($s['name']).' has invalid sound file '.CLI::bold($s['soundFile'.$i]).' on index '.$i.'! Skipping...', CLI::LOG_WARN);
+                        CLI::write('[sound] Group '.str_pad('['.$s['id'].']', 7).' '.CLI::bold($s['name']).' has invalid sound file '.CLI::bold($s['soundFile'.$i]).' on index '.$i.'! Skipping...', Log::LEVEL_WARN);
                         $s['soundFile'.$i] = null;
                     }
                 }
 
                 if (!$fileSets && !$hasDupes)
                 {
-                    CLI::write('[sound] Group '.str_pad('['.$s['id'].']', 7).' '.CLI::bold($s['name']).' contains no sound files! Skipping...', CLI::LOG_WARN);
+                    CLI::write('[sound] Group '.str_pad('['.$s['id'].']', 7).' '.CLI::bold($s['name']).' contains no sound files! Skipping...', Log::LEVEL_WARN);
                     continue;
                 }
                 else if ($fileSets)

@@ -935,8 +935,9 @@ DROP TABLE IF EXISTS `aowow_errors`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `aowow_errors` (
-  `date` int(10) unsigned DEFAULT NULL,
+  `date` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `version` tinyint(3) unsigned NOT NULL,
+  `occurences` smallint NOT NULL DEFAULT 1,
   `phpError` smallint(5) unsigned NOT NULL,
   `file` varchar(150) NOT NULL,
   `line` smallint(5) unsigned NOT NULL,

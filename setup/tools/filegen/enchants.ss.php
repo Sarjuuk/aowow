@@ -86,7 +86,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $enchantments = new EnchantmentList(array(['id', $enchIds]));
         if ($enchantments->error)
         {
-            CLI::write('[enchants] Required table ::itemenchantment seems to be empty!', CLI::LOG_ERROR);
+            CLI::write('[enchants] Required table ::itemenchantment seems to be empty!', Log::LEVEL_ERROR);
             CLI::write();
             return false;
         }
@@ -94,7 +94,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $castItems = new ItemList(array(['spellId1', array_keys($enchantSpells)], ['src.typeId', null, '!']));
         if ($castItems->error)
         {
-            CLI::write('[enchants] Required table ::items seems to be empty!', CLI::LOG_ERROR);
+            CLI::write('[enchants] Required table ::items seems to be empty!', Log::LEVEL_ERROR);
             CLI::write();
             return false;
         }
@@ -111,7 +111,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $eId = $es['effect1MiscValue'];
                 if (!$enchantments->getEntry($eId))
                 {
-                    CLI::write('[enchants] * could not find enchantment #'.$eId.' referenced by spell #'.$esId, CLI::LOG_WARN);
+                    CLI::write('[enchants] * could not find enchantment #'.$eId.' referenced by spell #'.$esId, Log::LEVEL_WARN);
                     continue;
                 }
 

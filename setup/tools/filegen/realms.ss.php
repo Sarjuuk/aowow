@@ -38,9 +38,9 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $realms = [];
 
         if (!DB::isConnectable(DB_AUTH))
-            CLI::write('[realms] Auth DB not set up .. static data g_realms will be empty', CLI::LOG_WARN);
+            CLI::write('[realms] Auth DB not set up .. static data g_realms will be empty', Log::LEVEL_WARN);
         else if (!($realms = Profiler::getRealms()))
-            CLI::write('[realms] no viable realms found .. static data g_realms will be empty', CLI::LOG_WARN);
+            CLI::write('[realms] no viable realms found .. static data g_realms will be empty', Log::LEVEL_WARN);
         // else
             // foreach ($realms as &$r)
                 // $r['battlegroup'] = Cfg::get('BATTLEGROUP');

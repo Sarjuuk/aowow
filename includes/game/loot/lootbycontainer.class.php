@@ -171,7 +171,7 @@ class LootByContainer extends Loot
             $sum = $groupChances[$grp];
             if ($sum >= 100.01)
             {
-                trigger_error('Loot entry '.$lootId.' / group '.$grp.' has a total chance of '.number_format($sum, 2).'%. Some items cannot drop!', E_USER_WARNING);
+                Log::info('Loot entry '.$lootId.' / group '.$grp.' has a total chance of '.number_format($sum, 2).'%. Some items cannot drop!');
                 $sum = 100;
             }
             // is applied as backReference to items with 0-chance
@@ -302,7 +302,7 @@ class LootByContainer extends Loot
                         }
                     }
                     else
-                        trigger_error('Item #'.$loot['content'].' referenced by loot does not exist!', E_USER_WARNING);
+                        Log::info('Item #'.$loot['content'].' referenced by loot does not exist!');
                 }
                 else if (User::isInGroup(U_GROUP_EMPLOYEE)) // create dummy for ref-drop
                 {

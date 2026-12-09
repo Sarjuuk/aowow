@@ -89,7 +89,7 @@ class GuideMgr
         // move to final location
         if (!rename(self::IMG_TMP_DIR.$result['newFilename'], self::IMG_DEST_DIR.$targetFile))
         {
-            trigger_error('GuideMgr::handleUpload - failed to move file', E_USER_WARNING);
+            Log::error('failed to move file');
             return ['error' => Lang::main('intError')];
         }
 

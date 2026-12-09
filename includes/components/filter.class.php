@@ -288,7 +288,7 @@ abstract class Filter
         {
             if (!strstr($field, '='))
             {
-                trigger_error('Filter::transformGET - malformed GET string', E_USER_NOTICE);
+                Log::info('malformed GET string');
                 $this->error =
                 $this->shouldReload = true;
                 continue;
@@ -298,7 +298,7 @@ abstract class Filter
 
             if (!isset(static::$inputFields[$k]))
             {
-                trigger_error('Filter::transformGET - GET param not in filter: '.$k, E_USER_NOTICE);
+                Log::info('GET param not in filter:', $k);
                 $this->error =
                 $this->shouldReload = true;
                 continue;
@@ -379,7 +379,7 @@ abstract class Filter
 
         if (empty($this->values['cr']) || empty($this->values['crs']) || empty($this->values['crv']))
         {
-            trigger_error('Filter::evalCriteria - one of cr, crs, crv is missing', E_USER_NOTICE);
+            Log::info('one of cr, crs, crv is missing');
             unset($this->values['cr'], $this->values['crs'], $this->values['crv']);
 
             $this->error =
@@ -404,7 +404,7 @@ abstract class Filter
             if (count($_crs) > $min)
                 array_splice($_crs, $min);
 
-            trigger_error('Filter::evalCriteria - cr, crs, crv are imbalanced', E_USER_NOTICE);
+            Log::info('cr, crs, crv are imbalanced');
             $this->error =
             $this->shouldReload = true;
         }
@@ -414,9 +414,9 @@ abstract class Filter
             if (!isset(static::$genericFilter[$_cr[$i]]) || $_crs[$i] === '' || $_crv[$i] === '')
             {
                 if ($_crs[$i] === '' || $_crv[$i] === '')
-                    trigger_error('Filter::evalCriteria - received malformed criterium ["'.$_cr[$i].'", "'.$_crs[$i].'", "'.$_crv[$i].'"]', E_USER_NOTICE);
+                    Log::info('received malformed criterium ["'.$_cr[$i].'", "'.$_crs[$i].'", "'.$_crv[$i].'"]');
                 else
-                    trigger_error('Filter::evalCriteria - received unhandled criterium: '.$_cr[$i], E_USER_NOTICE);
+                    Log::info('received unhandled criterium: '.$_cr[$i]);
 
                 unset($_cr[$i], $_crs[$i], $_crv[$i]);
 
@@ -466,11 +466,11 @@ abstract class Filter
                 case self::CR_NYI_PH:
                     continue 2;
                 default:
-                    trigger_error('Filter::evalCriteria - unknown criteria type: '.$crType, E_USER_WARNING);
+                    Log::warn('unknown criteria type: '.$crType.' defined');
                     break;
             }
 
-            trigger_error('Filter::evalCriteria - generic check failed ["'.$_cr[$i].'", "'.$_crs[$i].'", "'.$_crv[$i].'"]', E_USER_NOTICE);
+            Log::info('generic check failed ["'.$_cr[$i].'", "'.$_crs[$i].'", "'.$_crv[$i].'"]');
             unset($_cr[$i], $_crs[$i], $_crv[$i]);
 
             $this->error =
@@ -489,7 +489,7 @@ abstract class Filter
         // one empty: erroneous manual input?
         if (!$this->values['wt'] || !$this->values['wtv'])
         {
-            trigger_error('Filter::setWeights - one of wt, wtv is missing', E_USER_NOTICE);
+            Log::info('one of wt, wtv is missing');
             unset($this->values['wt'], $this->values['wtv']);
 
             $this->error =
@@ -505,7 +505,7 @@ abstract class Filter
 
         if ($nwt != $nwtv)
         {
-            trigger_error('Filter::setWeights - wt, wtv are imbalanced', E_USER_NOTICE);
+            Log::info('wt, wtv are imbalanced');
             $this->error =
             $this->shouldReload = true;
         }
@@ -578,7 +578,7 @@ abstract class Filter
 
         if (!$recursive)
         {
-            trigger_error('Filter::checkInput - check failed [type: '.$type.' valid: '.Util::toString($checkInfo).' val: '.((string)$val).']', E_USER_NOTICE);
+            Log::info('check failed [type:', $type, 'valid:', $checkInfo, 'val:', $val, ']');
             $this->error = true;
         }
 
@@ -638,7 +638,7 @@ abstract class Filter
 
         if (empty($this->inTokens[$field]))
         {
-            trigger_error('Filter::tokenizeString - could not tokenize string: "'.$string.'" for input: '.$field, E_USER_NOTICE);
+            Log::info('could not tokenize string: "'.$string.'" for input: '.$field);
             $this->error = true;
             return false;
         }
@@ -864,7 +864,7 @@ abstract class Filter
         if (!$result)
         {
             // this really should not have happened. The relevant checks are run on __construct()
-            trigger_error('Filter::createSQLForCriterium - failed to resolve criterium: ["'.$cr.'", "'.$crs.'", "'.$crv.'"]', E_USER_WARNING);
+            Log::warn('failed to resolve criterium: ["'.$cr.'", "'.$crs.'", "'.$crv.'"]');
             return [];
         }
 

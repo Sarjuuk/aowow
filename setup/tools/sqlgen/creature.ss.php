@@ -107,7 +107,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         $i = 0;
         while ($npcs = DB::World()->selectAssoc($baseQuery, NPC_CU_INSTANCE_BOSS, CLISetup::SQL_BATCH * $i, CLISetup::SQL_BATCH))
         {
-            CLI::write(' * batch #' . ++$i . ' (' . count($npcs) . ')', CLI::LOG_BLANK, true, true);
+            CLI::write(' * batch #' . ++$i . ' (' . count($npcs) . ')', Log::LEVEL_ALWAYS, true, true);
 
             foreach ($npcs as $npc)
                 DB::Aowow()->qry('INSERT INTO ::creature VALUES %l', $npc);

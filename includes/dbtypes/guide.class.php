@@ -71,7 +71,7 @@ class GuideList extends DBTypeList
                 return $this->article[$a['rev']];
             }
             else
-                trigger_error('GuideList::getArticle - linked article is missing');
+                Log::error('linked article is missing.');
         }
 
         return $this->article[$rev] ?? '';

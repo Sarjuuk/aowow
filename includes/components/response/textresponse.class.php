@@ -62,7 +62,7 @@ trait TrRss
         }
 
         // pretty print for debug
-        if (Cfg::get('DEBUG') >= LOG_LEVEL_INFO)
+        if (Cfg::get('DEBUG'))
         {
             $dom = new \DOMDocument('1.0');
             $dom->formatOutput = true;
@@ -113,7 +113,7 @@ class TextResponse extends BaseResponse
     // by default ajax has nothing to say
     protected function onUserGroupMismatch() : never
     {
-        trigger_error('TextResponse::onUserGroupMismatch - loggedIn: '.($this->requiresLogin ? 'yes' : 'no').'; expected: '.Util::asHex($this->requiredUserGroup).'; is: '.Util::asHex(User::$groups), E_USER_WARNING);
+        Log::info('loggedIn: '.($this->requiresLogin ? 'yes' : 'no').'; expected: '.Util::asHex($this->requiredUserGroup).'; is: '.Util::asHex(User::$groups));
 
         $this->generate403();
     }

@@ -99,8 +99,8 @@ CLISetup::registerUtility(new class extends UtilityScript
                     catch (\Dibi\DriverException $e)
                     {
                         DB::Aowow()->rollback();
-                        CLI::write('[update] failed to apply query #'.(++$i).' from file '.CLI::bold($file), CLI::LOG_ERROR);
-                        CLI::write($e->getMessage(), CLI::LOG_ERROR);
+                        CLI::write('[update] failed to apply query #'.(++$i).' from file '.CLI::bold($file), Log::LEVEL_ERROR);
+                        CLI::write($e->getMessage(), Log::LEVEL_ERROR);
                         return false;
                     }
                 }
@@ -109,10 +109,10 @@ CLISetup::registerUtility(new class extends UtilityScript
             }
 
             DB::Aowow()->qry('UPDATE ::dbversion SET `date`= %i, `part` = %i', $fDate, $fPart);
-            CLI::write(' -> '.date('d.m.Y', $fDate).' #'.$fPart.': '.count($queries).' queries applied', CLI::LOG_OK);
+            CLI::write(' -> '.date('d.m.Y', $fDate).' #'.$fPart.': '.count($queries).' queries applied', Log::LEVEL_OK);
         }
 
-        CLI::write('[update] ' . ($nFiles ? 'applied '.$nFiles.' update(s)' : 'db is already up to date'), CLI::LOG_OK);
+        CLI::write('[update] ' . ($nFiles ? 'applied '.$nFiles.' update(s)' : 'db is already up to date'), Log::LEVEL_OK);
 
         // fetch sql/build after applying updates, as they may contain sync-prompts
         [$sql, $build] = DB::Aowow()->selectRow('SELECT `sql` AS "0", `build` AS "1" FROM ::dbversion');

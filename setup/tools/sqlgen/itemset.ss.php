@@ -279,7 +279,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             {
                 $row['cuFlags'] = CUSTOM_EXCLUDE_FOR_LISTVIEW;
                 DB::Aowow()->qry('INSERT INTO ::itemset %v', $row);
-                CLI::write('[item set] '.str_pad('['.$setId.']', 7).CLI::bold($setData['name_loc0']).' has no associated items', CLI::LOG_INFO);
+                CLI::write('[item set] '.str_pad('['.$setId.']', 7).CLI::bold($setData['name_loc0']).' has no associated items', Log::LEVEL_INFO);
                 continue;
             }
 

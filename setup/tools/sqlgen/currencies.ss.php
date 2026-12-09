@@ -49,7 +49,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
                 $strings = $moneyNames[$itemId];
             else
             {
-                CLI::write('[currencies] '.str_pad('['.$cId.']', 6).' referenced item '.CLI::bold($itemId).' is not in item_template', CLI::LOG_WARN);
+                CLI::write('[currencies] '.str_pad('['.$cId.']', 6).' referenced item '.CLI::bold($itemId).' is not in item_template', Log::LEVEL_WARN);
                 $strings = ['name_loc0' => 'Item #'.$itemId.' not in DB', 'iconId' => 0, 'cuFlags' => CUSTOM_EXCLUDE_FOR_LISTVIEW, 'category' => 3];
             }
 

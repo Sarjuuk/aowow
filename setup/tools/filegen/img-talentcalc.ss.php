@@ -50,7 +50,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
     {
         if (!$this->checkSourceDirs())
         {
-            CLI::write('one or more source directories are missing:', CLI::LOG_ERROR);
+            CLI::write('one or more source directories are missing:', Log::LEVEL_ERROR);
             $this->success = false;
             return false;
         }
@@ -59,7 +59,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         if (!($tTabs = DB::Aowow()->selectAssoc('SELECT tt.`creatureFamilyMask`, tt.`textureFile`, tt.`tabNumber`, cc.`fileString` FROM dbc_talenttab tt LEFT JOIN dbc_chrclasses cc ON cc.`id` = IF(tt.`classMask`, LOG(2, tt.`classMask`) + 1, 0)')))
         {
-            CLI::write(' - TalentTab.dbc or ChrClasses.dbc is empty...?', CLI::LOG_ERROR);
+            CLI::write(' - TalentTab.dbc or ChrClasses.dbc is empty...?', Log::LEVEL_ERROR);
             $this->success = false;
             return false;
         }
@@ -88,13 +88,13 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             if (!CLISetup::getOpt('force') && file_exists($outFile))
             {
-                CLI::write($this->status.' - file '.$outFile.' was already processed', CLI::LOG_BLANK, true, true);
+                CLI::write($this->status.' - file '.$outFile.' was already processed', Log::LEVEL_ALWAYS, true, true);
                 continue;
             }
 
             if (!($im = $this->assembleImage($realPath.'/'.$tt['textureFile'], $tileOrder, 256 + 44, 256 + 75)))
             {
-                CLI::write(' - could not assemble file '.$tt['textureFile'], CLI::LOG_ERROR);
+                CLI::write(' - could not assemble file '.$tt['textureFile'], Log::LEVEL_ERROR);
                 $this->success = false;
                 continue;
             }

@@ -108,7 +108,7 @@ class RemoteArenaTeamList extends ArenaTeamList
         // select DB by realm
         if (!$this->selectRealms($miscData))
         {
-            trigger_error('RemoteArenaTeamList::__construct - cannot access any realm.', E_USER_WARNING);
+            Log::warn('cannot access any realm.');
             return;
         }
 
@@ -143,7 +143,7 @@ class RemoteArenaTeamList extends ArenaTeamList
             }
             else
             {
-                trigger_error('arena team #'.$guid.' belongs to nonexistent realm #'.$r, E_USER_WARNING);
+                Log::info('arena team #'.$guid.' belongs to nonexistent realm #'.$r[0]);
                 unset($this->templates[$guid]);
                 continue;
             }
@@ -151,7 +151,7 @@ class RemoteArenaTeamList extends ArenaTeamList
             // empty name
             if (!$curTpl['name'])
             {
-                trigger_error('arena team #'.$guid.' on realm #'.$r.' has empty name.', E_USER_WARNING);
+                Log::info('arena team #'.$guid.' on realm #'.$r[0].' has empty name.');
                 unset($this->templates[$guid]);
                 continue;
             }
@@ -308,7 +308,7 @@ class LocalArenaTeamList extends ArenaTeamList
 
         if (!$realms)
         {
-            trigger_error('LocalArenaTeamList::__construct - cannot access any realm.', E_USER_WARNING);
+            Log::warn('cannot access any realm.');
             return;
         }
 

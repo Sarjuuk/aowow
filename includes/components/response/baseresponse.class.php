@@ -87,7 +87,7 @@ trait TrCache
         if ($this->_cacheType == CACHE_TYPE_NONE)
             return;
 
-        if (!Cfg::get('CACHE_MODE') /* || Cfg::get('DEBUG') */)
+        if (!Cfg::get('CACHE_MODE'))
             return;
 
         if (!$this->decay)
@@ -144,7 +144,7 @@ trait TrCache
         if ($this->_cacheType == CACHE_TYPE_NONE)
             return false;
 
-        if (!Cfg::get('CACHE_MODE') /* || Cfg::get('DEBUG') */)
+        if (!Cfg::get('CACHE_MODE'))
             return false;
 
         $cKey = $this->formatCacheKey();
@@ -223,7 +223,8 @@ trait TrCache
     {
         if (!class_exists('\Memcached'))
         {
-            trigger_error('Memcached is enabled by us but not in php!', E_USER_WARNING);
+            Log::error('Memcached is enabled by us but not in php!');
+            Cfg::set('CACHE_MODE', Cfg::get('CACHE_MODE') & ~CACHE_MODE_MEMCACHED);
             return null;
         }
 

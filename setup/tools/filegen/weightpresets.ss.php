@@ -29,7 +29,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $wtPresets[$s['class']]['pve'][$s['name']] = array_merge(['__icon' => $s['icon']], $weights);
             else
             {
-                CLI::write('[weightpresets] Scale \''.CLI::bold($s['name']).'\' has no data set.', CLI::LOG_WARN);
+                CLI::write('[weightpresets] Scale \''.CLI::bold($s['name']).'\' has no data set.', Log::LEVEL_WARN);
                 $wtPresets[$s['class']]['pve'][$s['name']] = ['__icon' => $s['icon']];
             }
         }

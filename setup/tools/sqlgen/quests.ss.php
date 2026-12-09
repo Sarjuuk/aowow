@@ -122,7 +122,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         $i = 0;
         while ($quests = DB::World()->selectAssoc($baseQuery, Game::getHonorPerKill(), CLISetup::SQL_BATCH * $i, CLISetup::SQL_BATCH))
         {
-            CLI::write(' * batch #' . ++$i . ' (' . count($quests) . ')', CLI::LOG_BLANK, true, true);
+            CLI::write(' * batch #' . ++$i . ' (' . count($quests) . ')', Log::LEVEL_ALWAYS, true, true);
 
             foreach ($quests as $quest)
                 DB::Aowow()->qry('INSERT INTO ::quests VALUES %l', $quest);
@@ -138,7 +138,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         */
 
 
-        CLI::write(' * unpacking XP rewards (1/4)', CLI::LOG_BLANK, true, true);
+        CLI::write(' * unpacking XP rewards (1/4)', Log::LEVEL_ALWAYS, true, true);
 
         // for scaling quest rewards (level < 0)
         (new DBCReader('questxp', ['temporary' => false, 'tableName' => 'aowow_questxp']))->readFile();
@@ -155,7 +155,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         );
 
 
-        CLI::write(' * unpacking reputation gains (2/4)', CLI::LOG_BLANK, true, true);
+        CLI::write(' * unpacking reputation gains (2/4)', Log::LEVEL_ALWAYS, true, true);
 
         for ($i = 1; $i < 6; $i++)
             DB::Aowow()->qry(
@@ -170,7 +170,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             );
 
 
-        CLI::write(' * flagging quests series (3/4)', CLI::LOG_BLANK, true, true);
+        CLI::write(' * flagging quests series (3/4)', Log::LEVEL_ALWAYS, true, true);
 
         DB::Aowow()->qry(
            'UPDATE    ::quests q
@@ -191,7 +191,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         DB::Aowow()->qry('UPDATE ::quests SET `cuFlags` = `cuFlags` | %i WHERE `NextQuestIdChain` > 0', QUEST_CU_PART_OF_SERIES);
 
 
-        CLI::write(' * applying fixes (4/4)', CLI::LOG_BLANK, true, true);
+        CLI::write(' * applying fixes (4/4)', Log::LEVEL_ALWAYS, true, true);
 
         // fix questSorts for instance quests
         foreach (Game::$questSortFix as $child => $parent)

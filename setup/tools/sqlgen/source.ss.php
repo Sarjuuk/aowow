@@ -67,7 +67,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             Type::QUEST, Type::SPELL
         );
 
-        CLI::write('[source] - resolving ref-loot tree', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] - resolving ref-loot tree', Log::LEVEL_ALWAYS, true, true);
         $this->refLoot = DB::World()->selectAssoc(
            'SELECT    rlt.`Entry` AS ARRAY_KEY, IF(`Reference`, -`Reference`, `Item`) AS ARRAY_KEY2, it.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`
             FROM      reference_loot_template rlt
@@ -175,7 +175,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
                     $rows[$j][5] |= SRC_FLAG_COMMON;
 
                 if ($d->update())
-                    CLI::write('[source] - Inserting... (['.Type::getFileString($type).'] '.$j.' / '.$sum.')', CLI::LOG_BLANK, true, true);
+                    CLI::write('[source] - Inserting... (['.Type::getFileString($type).'] '.$j.' / '.$sum.')', Log::LEVEL_ALWAYS, true, true);
 
                 if (!($j % 300))
                     $this->insert($rows);
@@ -281,7 +281,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemCrafted() : void
     {
-        CLI::write('[source] * #1  Crafted', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #1  Crafted', Log::LEVEL_ALWAYS, true, true);
 
         $itemSpells = DB::Aowow()->selectCol(
            'SELECT   `effect1CreateItemId` AS ARRAY_KEY, s.`id`
@@ -322,7 +322,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         $objectOT = [];
         $itemOT   = [];
 
-        CLI::write('[source] * #2  Drop [NPC]', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #2  Drop [NPC]', Log::LEVEL_ALWAYS, true, true);
 
         $creatureLoot = DB::World()->selectAssoc(
            'SELECT    IF(clt.`Reference` > 0, -clt.`Reference`, clt.`Item`) AS "refOrItem", ct.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT clt.`Reference`) AS "qty"
@@ -378,7 +378,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             }
             else if ($roi < 0)
             {
-                CLI::write('[source] - unresolved ref-loot ref: ' . $roi, CLI::LOG_WARN);
+                CLI::write('[source] - unresolved ref-loot ref: ' . $roi, Log::LEVEL_WARN);
                 continue;
             }
 
@@ -389,7 +389,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         }
 
 
-        CLI::write('[source] * #2  Drop [Object]', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #2  Drop [Object]', Log::LEVEL_ALWAYS, true, true);
 
         $objectLoot = DB::World()->selectAssoc(
            'SELECT    IF(glt.`Reference` > 0, -glt.`Reference`, glt.`Item`) AS "refOrItem", gt.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT glt.`Reference`) AS "qty"
@@ -467,7 +467,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         }
 
 
-        CLI::write('[source] * #2  Drop [Item]', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #2  Drop [Item]', Log::LEVEL_ALWAYS, true, true);
 
         $itemLoot = DB::World()->selectAssoc(
            'SELECT    IF(ilt.`Reference` > 0, -ilt.`Reference`, ilt.`Item`) AS ARRAY_KEY, itA.`entry`, itB.`class`, itB.`subclass`, itB.`spellid_1`, itB.`spelltrigger_1`, itB.`spellid_2`, itB.`spelltrigger_2`, COUNT(DISTINCT ilt.`Reference`) AS "qty"
@@ -525,7 +525,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemPvP() : void
     {
-        CLI::write('[source] * #3  PvP', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #3  PvP', Log::LEVEL_ALWAYS, true, true);
 
         $subSrcByXCost = array(
             SRC_SUB_PVP_BG    => DB::Aowow()->selectCol('SELECT `id` FROM dbc_itemextendedcost WHERE `reqArenaPoints` = 0 AND `reqHonorPoints` > 0'),
@@ -554,7 +554,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemQuest() : void
     {
-        CLI::write('[source] * #4  Quest', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #4  Quest', Log::LEVEL_ALWAYS, true, true);
 
         $quests = DB::World()->selectAssoc(
            'SELECT   n.`item` AS ARRAY_KEY, n.`ID` AS "quest", SUM(n.`qty`) AS "qty", BIT_OR(n.`side`) AS "side", IF(COUNT(DISTINCT `zone`) > 1, 0, `zone`) AS "zone", it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`
@@ -640,7 +640,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemVendor() : void
     {
-        CLI::write('[source] * #5  Vendor', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #5  Vendor', Log::LEVEL_ALWAYS, true, true);
 
         $xCostIds = DB::Aowow()->selectCol('SELECT `id` FROM dbc_itemextendedcost WHERE `reqHonorPoints` <> 0 OR `reqArenaPoints` <> 0 OR `reqItemId1` IN %in OR `reqItemId2` IN %in OR `reqItemId3` IN %in OR `reqItemId4` IN %in OR `reqItemId5` IN %in', self::PVP_MONEY, self::PVP_MONEY, self::PVP_MONEY, self::PVP_MONEY, self::PVP_MONEY);
         $vendors  = DB::World()->selectAssoc(
@@ -666,7 +666,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemStarter() : void
     {
-        CLI::write('[source] * #10 Starter', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #10 Starter', Log::LEVEL_ALWAYS, true, true);
 
         if ($pcii = DB::World()->selectCol('SELECT DISTINCT `itemid` FROM playercreateinfo_item'))
             foreach ($pcii as $item)
@@ -680,7 +680,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemAchievement() : void
     {
-        CLI::write('[source] * #12 Achievement', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #12 Achievement', Log::LEVEL_ALWAYS, true, true);
 
         $xItems   = DB::Aowow()->selectAssoc('SELECT `id` AS "entry", `itemExtra` AS ARRAY_KEY, COUNT(1) AS "qty" FROM ::achievement WHERE `itemExtra` > 0 GROUP BY `itemExtra`');
         $rewItems = DB::World()->selectAssoc(
@@ -694,7 +694,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         );
 
         if (empty($xItems))
-            CLI::write('[source] itemAchievement() - Reward items are unexpectedly empty.', CLI::LOG_WARN);
+            CLI::write('[source] itemAchievement() - Reward items are unexpectedly empty.', Log::LEVEL_WARN);
         else
         {
             $extraItems = DB::World()->selectAssoc('SELECT `entry` AS ARRAY_KEY, `class`, `subclass`, `spellid_1`, `spelltrigger_1`, `spellid_2`, `spelltrigger_2` FROM item_template WHERE `entry` IN %in', array_keys($xItems));
@@ -718,7 +718,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemDisenchantment() : void
     {
-        CLI::write('[source] * #15 Disenchanted', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #15 Disenchanted', Log::LEVEL_ALWAYS, true, true);
 
         $deLoot = DB::World()->selectAssoc(
            'SELECT    IF(dlt.`Reference` > 0, -dlt.`Reference`, dlt.`Item`) AS "refOrItem", itA.`entry`, itB.`class`, itB.`subclass`, itB.`spellid_1`, itB.`spelltrigger_1`, itB.`spellid_2`, itB.`spelltrigger_2`, COUNT(DISTINCT dlt.`Reference`) AS "qty"
@@ -755,7 +755,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemFishing() : void
     {
-        CLI::write('[source] * #16 Fished', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #16 Fished', Log::LEVEL_ALWAYS, true, true);
 
         $fishLoot = DB::World()->selectAssoc(
            'SELECT    src.`itemOrRef` AS "refOrItem", src.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT src.`itemOrRef`) AS "qty", IF(COUNT(DISTINCT `zone`) > 2, 0, MAX(`zone`)) AS "zone"
@@ -768,7 +768,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$fishLoot)
         {
-            CLI::write('[source] itemFishing() - fishing_loot_template empty and gameobject_template contained no fishing nodes (type:25).', CLI::LOG_WARN);
+            CLI::write('[source] itemFishing() - fishing_loot_template empty and gameobject_template contained no fishing nodes (type:25).', Log::LEVEL_WARN);
             return;
         }
 
@@ -805,7 +805,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemGathering() : void
     {
-        CLI::write('[source] * #17 Gathered', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #17 Gathered', Log::LEVEL_ALWAYS, true, true);
 
         $herbLoot = DB::World()->selectAssoc(
            'SELECT    src.`itemOrRef` AS "refOrItem", src.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT src.`itemOrRef`) AS "qty", src.`srcType`
@@ -819,7 +819,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$herbLoot)
         {
-            CLI::write('[source] itemGathering() - skinning_loot_template/creature_template contained no loot/herb-lootable creature and gameobject_template contained no herbs (type:3).', CLI::LOG_WARN);
+            CLI::write('[source] itemGathering() - skinning_loot_template/creature_template contained no loot/herb-lootable creature and gameobject_template contained no herbs (type:3).', Log::LEVEL_WARN);
             return;
         }
 
@@ -858,7 +858,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemMilling() : void
     {
-        CLI::write('[source] * #18 Milled', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #18 Milled', Log::LEVEL_ALWAYS, true, true);
 
         $millLoot  = DB::World()->selectAssoc(
            'SELECT    IF(mlt.`Reference` > 0, -mlt.`Reference`, mlt.`Item`) AS "refOrItem", itA.`entry`, itB.`class`, itB.`subclass`, itB.`spellid_1`, itB.`spelltrigger_1`, itB.`spellid_2`, itB.`spelltrigger_2`, COUNT(DISTINCT mlt.`Reference`) AS "qty"
@@ -894,7 +894,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemMining() : void
     {
-        CLI::write('[source] * #19 Mined', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #19 Mined', Log::LEVEL_ALWAYS, true, true);
 
         $mineLoot = DB::World()->selectAssoc(
            'SELECT      src.`itemOrRef` AS "refOrItem", src.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT src.`itemOrRef`) AS "qty", src.`srcType`
@@ -908,7 +908,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$mineLoot)
         {
-            CLI::write('[source] itemMining() - skinning_loot_template/creature_template contained no loot/mining-lootable creature and gameobject_template contained no nodes (type:3).', CLI::LOG_WARN);
+            CLI::write('[source] itemMining() - skinning_loot_template/creature_template contained no loot/mining-lootable creature and gameobject_template contained no nodes (type:3).', Log::LEVEL_WARN);
             return;
         }
 
@@ -947,7 +947,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemProspecting() : void
     {
-        CLI::write('[source] * #20 Prospected', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #20 Prospected', Log::LEVEL_ALWAYS, true, true);
 
         $prospectLoot = DB::World()->selectAssoc(
            'SELECT    IF(plt.`Reference` > 0, -plt.`Reference`, plt.`Item`) AS "refOrItem", itA.`entry`, itB.`class`, itB.`subclass`, itB.`spellid_1`, itB.`spelltrigger_1`, itB.`spellid_2`, itB.`spelltrigger_2`, COUNT(DISTINCT plt.`Reference`) AS "qty"
@@ -983,7 +983,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemPickpocketing() : void
     {
-        CLI::write('[source] * #21 Pickpocket', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #21 Pickpocket', Log::LEVEL_ALWAYS, true, true);
 
         $theftLoot = DB::World()->selectAssoc(
            'SELECT    src.`itemOrRef` AS "refOrItem", src.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT src.`itemOrRef`) AS "qty"
@@ -994,7 +994,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$theftLoot)
         {
-            CLI::write('[source] itemPickpocketing() - pickpocketing_loot_template/creature_template contained no loot/generous creature.', CLI::LOG_WARN);
+            CLI::write('[source] itemPickpocketing() - pickpocketing_loot_template/creature_template contained no loot/generous creature.', Log::LEVEL_WARN);
             return;
         }
 
@@ -1032,7 +1032,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemSalvaging() : void
     {
-        CLI::write('[source] * #22 Salvaged', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #22 Salvaged', Log::LEVEL_ALWAYS, true, true);
 
         $salvageLoot = DB::World()->selectAssoc(
            'SELECT    src.`itemOrRef` AS "refOrItem", src.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT src.`itemOrRef`) AS "qty"
@@ -1044,7 +1044,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$salvageLoot)
         {
-            CLI::write('[source] itemSalvaging() - skinning_loot_template/creature_template contained no loot/salvageable creature.', CLI::LOG_WARN);
+            CLI::write('[source] itemSalvaging() - skinning_loot_template/creature_template contained no loot/salvageable creature.', Log::LEVEL_WARN);
             return;
         }
 
@@ -1082,7 +1082,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function itemSkinning() : void
     {
-        CLI::write('[source] * #23 Skinned', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #23 Skinned', Log::LEVEL_ALWAYS, true, true);
 
         $skinLoot  = DB::World()->selectAssoc(
            'SELECT    src.`itemOrRef` AS "refOrItem", src.`entry`, it.`class`, it.`subclass`, it.`spellid_1`, it.`spelltrigger_1`, it.`spellid_2`, it.`spelltrigger_2`, COUNT(DISTINCT src.`itemOrRef`) AS "qty"
@@ -1094,7 +1094,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$skinLoot)
         {
-            CLI::write('[source] itemSkinning() - skinning_loot_template/creature_template contained no loot/skinable beast.', CLI::LOG_WARN);
+            CLI::write('[source] itemSkinning() - skinning_loot_template/creature_template contained no loot/skinable beast.', Log::LEVEL_WARN);
             return;
         }
 
@@ -1132,7 +1132,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function spellQuest() : void
     {
-        CLI::write('[source] * #4  Quest', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #4  Quest', Log::LEVEL_ALWAYS, true, true);
 
         $quests = DB::World()->selectAssoc(
            'SELECT   `spell` AS ARRAY_KEY, `ID` AS "id", SUM(`qty`) AS "qty", BIT_OR(`side`) AS "side", IF(COUNT(DISTINCT `zone`) > 1, 0, `zone`) AS "zone"
@@ -1147,7 +1147,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$quests)
         {
-            CLI::write('[source] spellQuest() - quest_template contained no spell rewards or grants.', CLI::LOG_WARN);
+            CLI::write('[source] spellQuest() - quest_template contained no spell rewards or grants.', Log::LEVEL_WARN);
             return;
         }
 
@@ -1164,12 +1164,12 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function spellTrainer() : void
     {
-        CLI::write('[source] * #6  Trainer', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #6  Trainer', Log::LEVEL_ALWAYS, true, true);
 
         $tNpcs = DB::World()->selectAssoc('SELECT `SpellID` AS ARRAY_KEY, cdt.`CreatureId` AS "entry", COUNT(1) AS "qty" FROM trainer_spell ts JOIN creature_default_trainer cdt ON cdt.`TrainerId` = ts.`TrainerId` GROUP BY ARRAY_KEY');
         if (!$tNpcs)
         {
-            CLI::write('[source] spelltrainer() - trainer_spell contained no spell or creature_default_trainer no trainer.', CLI::LOG_WARN);
+            CLI::write('[source] spelltrainer() - trainer_spell contained no spell or creature_default_trainer no trainer.', Log::LEVEL_WARN);
             return;
         }
 
@@ -1203,7 +1203,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function spellDiscovery() : void
     {
-        CLI::write('[source] * #7  Discovery', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #7  Discovery', Log::LEVEL_ALWAYS, true, true);
 
         // 61756: Northrend Inscription Research (FAST QA VERSION);
         if ($disco = DB::World()->selectCol('SELECT `spellId` FROM skill_discovery_template WHERE `reqSpell` <> %i', 61756))
@@ -1213,7 +1213,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function spellTalent() : void
     {
-        CLI::write('[source] * #9  Talent', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #9  Talent', Log::LEVEL_ALWAYS, true, true);
 
         $tSpells = DB::Aowow()->selectAssoc(
            'SELECT s.`id` AS ARRAY_KEY, s.`effect1Id`, s.`effect2Id`, s.`effect3Id`, s.`effect1TriggerSpell`, s.`effect2TriggerSpell`, s.`effect3TriggerSpell`
@@ -1226,7 +1226,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         $n = 0;
         while ($tSpells)
         {
-            CLI::write('[source]   - '.++$n.'. pass', CLI::LOG_BLANK, true, true);
+            CLI::write('[source]   - '.++$n.'. pass', Log::LEVEL_ALWAYS, true, true);
 
             $recurse = [];
             foreach ($tSpells as $tId => $spell)
@@ -1255,7 +1255,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             ABILITY_LEARNED_ON_GET_PROFESSION_SKILL     = 1,        learnedAt = 1 && source10 = 1
             ABILITY_LEARNED_ON_GET_RACE_OR_CLASS_SKILL  = 2
         */
-        CLI::write('[source] * #10 Starter', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #10 Starter', Log::LEVEL_ALWAYS, true, true);
 
         $pcis = DB::World()->selectCol('SELECT DISTINCT `skill` FROM playercreateinfo_skills');
         $subSkills = DB::Aowow()->selectCol('SELECT `spellId` FROM dbc_skilllineability WHERE %if', $pcis, '(`skillLineId` IN %in AND `acquireMethod` = 2) OR', $pcis, '%end (`acquireMethod` = 1 AND (`reqSkillLevel` = 1 OR `skillLineId` = %i)) GROUP BY `spellId`', SKILL_FIRST_AID);
@@ -1265,7 +1265,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function titleQuest() : void
     {
-        CLI::write('[source] * #4  Quest', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #4  Quest', Log::LEVEL_ALWAYS, true, true);
 
         $quests = DB::World()->selectAssoc(
            'SELECT   `RewardTitle` AS ARRAY_KEY, `ID` AS "id", SUM(`qty`) AS "qty", BIT_OR(`side`) AS "side", IF(COUNT(DISTINCT `zone`) > 1, 0, `zone`) AS "zone"
@@ -1278,7 +1278,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
         if (!$quests)
         {
-            CLI::write('[source] titleQuest() - quest_template contained no title rewards.', CLI::LOG_WARN);
+            CLI::write('[source] titleQuest() - quest_template contained no title rewards.', Log::LEVEL_WARN);
             return;
         }
 
@@ -1290,7 +1290,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function titleAchievement() : void
     {
-        CLI::write('[source] * #12 Achievement', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #12 Achievement', Log::LEVEL_ALWAYS, true, true);
 
         $sets = DB::World()->selectAssoc(
            'SELECT   `titleId` AS ARRAY_KEY, MIN(`ID`) AS "srcId", NULLIF(MAX(`ID`), MIN(`ID`)) AS "altSrcId"
@@ -1310,7 +1310,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
     private function titleCustomString() : void
     {
-        CLI::write('[source] * #13 cuStrings', CLI::LOG_BLANK, true, true);
+        CLI::write('[source] * #13 cuStrings', Log::LEVEL_ALWAYS, true, true);
 
         foreach (Lang::game('pvpSources') as $src => $__)
             $this->pushBuffer(Type::TITLE, $src, SRC_CUSTOM_STRING, $src);

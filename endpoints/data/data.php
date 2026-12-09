@@ -33,7 +33,7 @@ class DataBaseResponse extends TextResponse
             // requires valid token to hinder automated access
             if ($set != 'item-scaling' && $set != 'spell-scaling' && (!$this->_get['t'] || empty($_SESSION['dataKey']) || $this->_get['t'] != $_SESSION['dataKey']))
             {
-                trigger_error('DataBaseResponse::generate - session data key empty or expired', E_USER_WARNING);
+                Log::info('session data key empty or expired');
                 continue;
             }
 
@@ -67,7 +67,7 @@ class DataBaseResponse extends TextResponse
                 'itemsets',
                 'pets',
                 'zones' => $this->loadLocalizedFile($set),
-                default => (function($x) { trigger_error('DataBaseResponse::generate - invalid file "'.$x.'" in request', E_USER_WARNING); })($set),
+                default => Log::info('DataBaseResponse::generate - invalid file "'.$set.'" in request') ?? '',
             };
         }
     }
@@ -117,8 +117,11 @@ class DataBaseResponse extends TextResponse
     {
         $result = '';
 
-        if (!Util::loadStaticFile($file, $result) && Cfg::get('DEBUG'))
-            $result .= "alert('could not fetch static data: ".$file."');";
+        if (!Util::loadStaticFile($file, $result))
+            Log::error('failed to load static data file', $file);
+
+        if (!$result && Cfg::get('DEBUG'))
+            $result = "alert('failed to load static data file: ".$file."');";
 
         return $result . "\n\n";
     }
@@ -130,8 +133,11 @@ class DataBaseResponse extends TextResponse
         if ($file == 'talents' && ($_ = $this->_get['class']))
             $file .= "-".$_;
 
-        if (!Util::loadStaticFile($file, $result, true) && Cfg::get('DEBUG'))
-            $result .= "alert('could not fetch static data: ".$file." for locale: ".Lang::getLocale()->json()."');";
+        if (!Util::loadStaticFile($file, $result, true))
+            Log::error('failed to load static file', $file, 'for locale', Lang::getLocale()->name);
+
+        if (!$result && Cfg::get('DEBUG'))
+            $result = "alert('failed to load static data file: ".$file." for locale: ".Lang::getLocale()->name."');";
 
         return $result . "\n\n";
     }

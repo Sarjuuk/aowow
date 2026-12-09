@@ -28,7 +28,7 @@ class AdminSpawnoverrideResponse extends TextResponse
     {
         if (!$this->assertGET('type', 'guid', 'area', 'floor'))
         {
-            trigger_error('AdminSpawnoverrideResponse - malformed request received', E_USER_WARNING);
+            Log::info('malformed request received');
             $this->result = self::ERR_MISCELLANEOUS;
             return;
         }
@@ -40,7 +40,7 @@ class AdminSpawnoverrideResponse extends TextResponse
 
         if (!($tbl = WorldPosition::getStorageByType($type)))
         {
-            trigger_error("AdminSpawnoverrideResponse - can't move pip of type ".Type::getFileString($type), E_USER_WARNING);
+            Log::warn("can't move pip of type", Type::getFileString($type));
             $this->result = self::ERR_WRONG_TYPE;
             return;
         }
@@ -60,7 +60,7 @@ class AdminSpawnoverrideResponse extends TextResponse
         [$flags, $srcA, $srcX, $srcY, $srcF] = DB::Aowow()->selectRow('SELECT `flags` AS "0", `areaId` AS "1", `areaX` AS "2", `areaY` AS "3", `floor` AS "4" FROM %n WHERE `guid` = %i', $tbl, $guid) ?: null;
         if (($_ = $flags & 0xFFF00) || ($flags & SPAWNTYPE_VEHICLE_ACCESSORY))
         {
-            trigger_error('AdminSpawnoverrideResponse - tried to move '.($_ ? 'transport passenger' : 'vehicle accessory').' (linked to parent spawn point) TYPE #'.$type.'; GUID #'.$guid, E_USER_WARNING);
+            Log::warn('tried to move', $_ ? 'transport passenger' : 'vehicle accessory', '(linked to parent spawn point) TYPE #'.$type.'; GUID #'.$guid);
             $this->result = self::ERR_WRONG_TYPE;
             return;
         }

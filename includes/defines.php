@@ -19,10 +19,6 @@ define('TDB_WORLD_EXPECTED_VER', 26091);
 //                      https://www.wowhead.com/wotlk/es/search=vuelo
 define('WOWHEAD_LINK', 'https://www.wowhead.com/wotlk/%s/%s%s');
 
-define('LOG_LEVEL_ERROR', 1);
-define('LOG_LEVEL_WARN',  2);
-define('LOG_LEVEL_INFO',  3);
-
 define('MIME_TYPE_TEXT',       'Content-Type: text/plain; charset=utf-8');
 define('MIME_TYPE_XML',        'Content-Type: text/xml; charset=utf-8');
 define('MIME_TYPE_JAVASCRIPT', 'Content-Type: application/x-javascript; charset=utf-8');

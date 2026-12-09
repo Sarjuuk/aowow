@@ -127,7 +127,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         if (!$this->checkSourceDirs())
         {
-            CLI::write('[img-maps] One or more source directories are missing.', CLI::LOG_ERROR);
+            CLI::write('[img-maps] One or more source directories are missing.', Log::LEVEL_ERROR);
             $this->success = false;
             return false;
         }
@@ -161,7 +161,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                     $this->wmAreas = $this->wmAreas[$name] ?? [];
                     if (!$this->wmAreas)
                     {
-                        CLI::write('[img-maps] no WMA data for map file '.CLI::bold($name), CLI::LOG_WARN);
+                        CLI::write('[img-maps] no WMA data for map file '.CLI::bold($name), Log::LEVEL_WARN);
                         continue;
                     }
 
@@ -205,7 +205,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                             // just note, that the floor names from GlobalStrings.lua always have a '0' as base level suffix
 
                             if (!$floorIdx && $isMultilevel && !($flags & self::AREA_FLAG_DEFAULT_FLOOR_TERRAIN))
-                                CLI::write('[img-maps] zone '.$name.' is multilevel and has base level map file, but is not flagged for use', CLI::LOG_INFO);
+                                CLI::write('[img-maps] zone '.$name.' is multilevel and has base level map file, but is not flagged for use', Log::LEVEL_INFO);
 
                             if ($isMultilevel && !$floorIdx)
                             {
@@ -256,7 +256,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             if (!$mapSrcDir)
             {
                 $this->success = false;
-                CLI::write(' - no suitable localized map files found for locale '.$l, CLI::LOG_ERROR);
+                CLI::write(' - no suitable localized map files found for locale '.$l, Log::LEVEL_ERROR);
                 continue;
             }
 
@@ -287,7 +287,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 if (!CLISetup::fileExists($srcPath))
                 {
                     $this->success = false;
-                    CLI::write('worldmap file '.$srcPath.' missing for selected locale '.$loc->name, CLI::LOG_ERROR);
+                    CLI::write('worldmap file '.$srcPath.' missing for selected locale '.$loc->name, Log::LEVEL_ERROR);
                     continue;
                 }
 
@@ -352,7 +352,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                         if (!CLISetup::getOpt('force') && file_exists($outFile[$sizeIdx]))
                         {
-                            CLI::write($this->status.' - file '.$outFile[$sizeIdx].' was already processed', CLI::LOG_BLANK, true, true);
+                            CLI::write($this->status.' - file '.$outFile[$sizeIdx].' was already processed', Log::LEVEL_ALWAYS, true, true);
                             $doSkip |= (1 << $sizeIdx);
                         }
                     }
@@ -362,7 +362,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                     if (!($resMap = $this->assembleImage($file, self::TILEORDER, self::MAP_W, self::MAP_H)))
                     {
-                        CLI::write(' - could not create image resource for zone '.$zoneId.($nFloors ? ' floor '.$floorIdx : ''), CLI::LOG_ERROR);
+                        CLI::write(' - could not create image resource for zone '.$zoneId.($nFloors ? ' floor '.$floorIdx : ''), Log::LEVEL_ERROR);
                         $this->success = false;
                         continue;
                     }
@@ -406,7 +406,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $this->dmFloorData = DB::Aowow()->selectAssoc('SELECT IF(`mapId` IN %in, -`worldMapAreaId`, `mapId`) AS ARRAY_KEY, GROUP_CONCAT(DISTINCT `floor` SEPARATOR " ") AS "0", COUNT(DISTINCT `floor`) AS "1" FROM dbc_dungeonmap WHERE `worldMapAreaId` <> 0 GROUP BY ARRAY_KEY', self::CONTINENTS);
         if (!$this->wmOverlays || !$this->wmAreas || !$this->dmFloorData)
         {
-            CLI::write('[img-maps] - could not read required dbc files: WorldMapArea.dbc ['.count($this->wmAreas ?: []).' entries]; WorldMapOverlay.dbc ['.count($this->wmOverlays ?: []).'] entries; DungeonMap.dbc ['.count($this->dmFloorData ?: []).' entries]', CLI::LOG_ERROR);
+            CLI::write('[img-maps] - could not read required dbc files: WorldMapArea.dbc ['.count($this->wmAreas ?: []).' entries]; WorldMapOverlay.dbc ['.count($this->wmOverlays ?: []).'] entries; DungeonMap.dbc ['.count($this->dmFloorData ?: []).' entries]', Log::LEVEL_ERROR);
             $this->success = false;
             return false;
         }
@@ -525,7 +525,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $mapSrcDir = $this->genSteps[self::M_MAPS][1][$l] ?? '';
             if (!$mapSrcDir)
             {
-                CLI::write('[img-maps] - No suitable localized map files found for locale '.CLI::bold($loc->name).'.', CLI::LOG_ERROR);
+                CLI::write('[img-maps] - No suitable localized map files found for locale '.CLI::bold($loc->name).'.', Log::LEVEL_ERROR);
                 $this->success = false;
                 continue;
             }
@@ -570,7 +570,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $srcPath = $mapSrcDir.DIRECTORY_SEPARATOR.$textureStr;
                 if (!CLISetup::fileExists($srcPath))
                 {
-                    CLI::write('[img-maps] - WorldMap file path '.$srcPath.' missing for selected locale '.CLI::bold($loc->name), CLI::LOG_ERROR);
+                    CLI::write('[img-maps] - WorldMap file path '.$srcPath.' missing for selected locale '.CLI::bold($loc->name), Log::LEVEL_ERROR);
                     $this->success = false;
                     continue;
                 }
@@ -603,7 +603,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                     if (!$srcFloorIdx && !$hasBaseMap)
                     {
-                        CLI::write('[img-maps] - Zone has no base floor, but is referenced with base floor in dmFloors.', CLI::LOG_WARN);
+                        CLI::write('[img-maps] - Zone has no base floor, but is referenced with base floor in dmFloors.', Log::LEVEL_WARN);
                         continue;
                     }
 
@@ -626,7 +626,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                         if (!CLISetup::getOpt('force') && file_exists($outPaths[$sizeIdx]))
                         {
-                            CLI::write($this->status.' - file '.$outPaths[$sizeIdx].' was already processed', CLI::LOG_BLANK, true, true);
+                            CLI::write($this->status.' - file '.$outPaths[$sizeIdx].' was already processed', Log::LEVEL_ALWAYS, true, true);
                             $doSkip |= (1 << $sizeIdx);
                         }
                     }
@@ -637,7 +637,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                     if (!($resMap = $this->assembleImage($srcFile, self::TILEORDER, self::MAP_W, self::MAP_H)))
                     {
-                        CLI::write('[img-maps] - Could not create image resource for '.($nFloors ? 'floor '.$srcFloorIdx : 'base level'), CLI::LOG_ERROR);
+                        CLI::write('[img-maps] - Could not create image resource for '.($nFloors ? 'floor '.$srcFloorIdx : 'base level'), Log::LEVEL_ERROR);
                         $this->success = false;
                         continue;
                     }
@@ -688,7 +688,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         }
         else
         {
-            CLI::write('[img-maps] No data fetched from either WorldMapArea.dbc or DungeonMap.dbc. Multilevel zones will not display.', CLI::LOG_ERROR);
+            CLI::write('[img-maps] No data fetched from either WorldMapArea.dbc or DungeonMap.dbc. Multilevel zones will not display.', Log::LEVEL_ERROR);
             $this->success = false;
         }
 
@@ -704,7 +704,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                         $zoneAreas[$lId][$zId][$floor] = $nameLOC;
             }
             else
-                CLI::write('[img-maps] ['.$nameINT.'] from GlobalStrings.lua not found in WorldMapArea.dbc', CLI::LOG_WARN);
+                CLI::write('[img-maps] ['.$nameINT.'] from GlobalStrings.lua not found in WorldMapArea.dbc', Log::LEVEL_WARN);
         }
 
         foreach (CLISetup::$locales as $lId => $loc)
@@ -724,7 +724,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                     continue;
 
                 // todo: just note for now, try to compensate later?
-                CLI::write('[img-maps] ['.$loc->json().'] '.str_pad('['.$zoneId.']', 7).'floor count mismatch between GlobalStrings: '.$nStrings.' and image files: '.$nFloors, CLI::LOG_WARN);
+                CLI::write('[img-maps] ['.$loc->json().'] '.str_pad('['.$zoneId.']', 7).'floor count mismatch between GlobalStrings: '.$nStrings.' and image files: '.$nFloors, Log::LEVEL_WARN);
             }
 
             ksort($zoneAreas[$lId]);
@@ -747,7 +747,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         if (!CLISetup::getOpt('force') && file_exists($outFile))
         {
-            CLI::write($this->status.' - file '.$outFile.' was already processed', CLI::LOG_BLANK, true, true);
+            CLI::write($this->status.' - file '.$outFile.' was already processed', Log::LEVEL_ALWAYS, true, true);
             return;
         }
 
@@ -783,7 +783,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $outFile[$sizeIdx] = sprintf($path, $loc->json() . DIRECTORY_SEPARATOR) . $row['areaTableId'].'.jpg';
                 if (!CLISetup::getOpt('force') && file_exists($outFile[$sizeIdx]))
                 {
-                    CLI::write($this->status.' - file '.$outFile[$sizeIdx].' was already processed', CLI::LOG_BLANK, true, true);
+                    CLI::write($this->status.' - file '.$outFile[$sizeIdx].' was already processed', Log::LEVEL_ALWAYS, true, true);
                     $doSkip |= (1 << $sizeIdx);
                 }
             }
@@ -827,7 +827,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                     if (!($img = $this->loadImageFile($basePath . $row['textureString'] . $i, $noSrcFile)))
                     {
                         if ($noSrcFile)
-                            CLI::write('[img-maps] - overlay tile ' . $basePath . $row['textureString'] . $i . '.blp missing.', CLI::LOG_ERROR);
+                            CLI::write('[img-maps] - overlay tile ' . $basePath . $row['textureString'] . $i . '.blp missing.', Log::LEVEL_ERROR);
 
                         break 2;
                     }

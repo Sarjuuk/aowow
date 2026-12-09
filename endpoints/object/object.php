@@ -365,7 +365,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 $this->smartAI = $sai->getMarkup();
             }
             else
-                trigger_error('Gameobject has `AIName`: SmartGameObjectAI set in template but no SmartAI defined.');
+                Log::info('Gameobject has `AIName`: SmartGameObjectAI set in template but no SmartAI defined.');
         }
 
         $this->redButtons  = array(

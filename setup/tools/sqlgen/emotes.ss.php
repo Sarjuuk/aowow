@@ -29,8 +29,8 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         if ($x = array_diff_key(CLISetup::$locales, $locPath))
         {
             $locs = array_intersect_key(CLISetup::$locales, $x);
-            CLI::write('[emotes] '.sprintf($globStrPath, '[' . Lang::concat($locs, callback: fn($x) => CLI::bold(implode('/, ', $x->gameDirs()) . '/')) . ']') . ' not found!', CLI::LOG_WARN);
-            CLI::write('         Emote aliasses can not be generated for affected locales!', CLI::LOG_WARN);
+            CLI::write('[emotes] '.sprintf($globStrPath, '[' . Lang::concat($locs, callback: fn($x) => CLI::bold(implode('/, ', $x->gameDirs()) . '/')) . ']') . ' not found!', Log::LEVEL_WARN);
+            CLI::write('         Emote aliasses can not be generated for affected locales!', Log::LEVEL_WARN);
         }
 
         DB::Aowow()->qry('TRUNCATE ::emotes');

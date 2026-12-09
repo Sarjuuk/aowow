@@ -57,7 +57,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         ];
 
         if (!DB::isConnectable(DB_AUTH))
-            CLI::write('[realmmenu] Auth DB not set up .. realm menu will be empty', CLI::LOG_WARN);
+            CLI::write('[realmmenu] Auth DB not set up .. realm menu will be empty', Log::LEVEL_WARN);
         else
             foreach (Profiler::getRealms() as $row)
             {
@@ -69,7 +69,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             }
 
         if (!$set)
-            CLI::write('[realmmenu] no viable realms found .. realm menu will be empty', CLI::LOG_WARN);
+            CLI::write('[realmmenu] no viable realms found .. realm menu will be empty', Log::LEVEL_WARN);
 
         // why is this file not localized!?
         Lang::load(Locale::EN);

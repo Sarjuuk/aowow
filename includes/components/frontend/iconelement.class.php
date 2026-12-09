@@ -46,7 +46,7 @@ class IconElement
 
         if ($size < self::SIZE_SMALL || $size > self::SIZE_LARGE)
         {
-            trigger_error('IconElement::__construct - invalid icon size '.$size.'. Normalied to 1 [small]', E_USER_WARNING);
+            Log::warn('invalid icon size '.$size.'. Normalied to 1 [small]');
             $this->size = self::SIZE_SMALL;
         }
         else
@@ -54,7 +54,7 @@ class IconElement
 
         if ($align && !in_array($align, ['left', 'right', 'center', 'justify']))
         {
-            trigger_error('IconElement::__construct - unset invalid align value "'.$align.'".', E_USER_WARNING);
+            Log::warn('unset invalid align value "'.$align.'".');
             $this->align = null;
         }
         else
@@ -63,7 +63,7 @@ class IconElement
         if ($type && $typeId && !Type::validateIds($type, $typeId))
         {
             $link = false;
-            trigger_error('IconElement::__construct - invalid typeId '.$typeId.' for '.Type::getFileString($type).'.', E_USER_WARNING);
+            Log::warn('invalid typeId '.$typeId.' for '.Type::getFileString($type).'.');
         }
         else if (!$type || !$typeId)
             $link = false;
