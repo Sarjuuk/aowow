@@ -727,7 +727,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 CLI::write('[img-maps] ['.$loc->json().'] '.str_pad('['.$zoneId.']', 7).'floor count mismatch between GlobalStrings: '.$nStrings.' and image files: '.$nFloors, Log::LEVEL_WARN);
             }
 
-            ksort($zoneAreas[$lId]);
+            array_walk($zoneAreas[$lId], ksort(...));
 
             $zoneAreas[$lId] = array_map('array_values', $zoneAreas[$lId]);
 
