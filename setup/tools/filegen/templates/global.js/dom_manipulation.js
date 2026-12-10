@@ -169,8 +169,8 @@ function g_insertTag(where, tagOpen, tagClose, repFunc)
 */
     }
 
-    if (n.onkeyup)
-        n.onkeyup();
+    if (n.oninput)
+        n.oninput();
 }
 
 function g_onAfterTyping(input, func, delay)
