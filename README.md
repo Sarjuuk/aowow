@@ -2,7 +2,7 @@
 
 
 ## Build Status
-![fuck it ship it](https://forthebadge.com/badges/fuck-it-ship-it.svg)
+![fuck it ship it](https://raw.githubusercontent.com/andrewsbarbaro/for-the-badge/refs/heads/master/public/featured/featured-fuck-it-ship-it.svg)
 
 
 ## Introduction
@@ -142,4 +142,4 @@ A: Check that you didn't change the case of the files extracted from the mpq arc
 Said website with the red smiling rocket, for providing this beautiful website!
 Please do not regard this project as blatant rip-off, rather as "We do really liked your presentation, but since time and content progresses, you are sadly no longer supplying the data we need".
 
-![uses badges](https://forthebadge.com/badges/uses-badges.svg)
+![uses badges](https://raw.githubusercontent.com/andrewsbarbaro/for-the-badge/refs/heads/master/public/featured/featured-uses-badges.svg)
