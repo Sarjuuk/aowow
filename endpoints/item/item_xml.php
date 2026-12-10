@@ -210,7 +210,7 @@ class ItemXmlResponse extends TextResponse implements ICache
         if (!is_array($langRef))
             return Lang::item('cat', $c);
 
-        if (is_array($langRef[$sc]))
+        if (is_array($langRef[$sc] ?? null))
             return $langRef[$sc][0];
 
         return $langRef[$sc] ?? '';
