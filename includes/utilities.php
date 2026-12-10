@@ -949,7 +949,7 @@ abstract class Util
             }, '');
     }
 
-    public static function buildPosFixMenu(int $mapId, float $posX, float $posY, int $type, int $guid, int $parentArea = 0, int $parentFloor = 0) : array
+    public static function buildPosFixMenu(int $mapId, float $posX, float $posY, int $type, int $guid, int $parentArea = 0, int $parentFloor = 0, bool $noBulkMove = true) : array
     {
         $points = WorldPosition::toZonePos($mapId, $posX, $posY);
         if (!$points || count($points) < 2)
@@ -967,7 +967,8 @@ abstract class Util
             else if ($p['areaId'] == $parentArea)
                 $menu[$p['areaId']] = [$p['areaId'], '$g_zones['.$p['areaId'].']', '', null, ['class' => 'checked q0']];
             else
-                $menu[$p['areaId']] = [$p['areaId'], '$g_zones['.$p['areaId'].']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$p['areaId'].', 0)', null, null];
+                $menu[$p['areaId']] = [$p['areaId'], '$g_zones['.$p['areaId'].']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$p['areaId'].', 0, false)',
+                    $noBulkMove ? null : [[0, 'Bulk move all nearby entities', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$p['areaId'].', 0, true)', null, null]], null];
         }
 
         foreach ($floors as $area => $f)
@@ -982,7 +983,8 @@ abstract class Util
                 if ($n == $parentFloor)
                     $menu[$area][MENU_IDX_SUB][] = [$n, '$g_zone_areas['.$area.']['.($n - 1).']', '', null, ['class' => 'checked q0']];
                 else
-                    $menu[$area][MENU_IDX_SUB][] = [$n, '$g_zone_areas['.$area.']['.($n - 1).']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$area.', '.$n.')'];
+                    $menu[$area][MENU_IDX_SUB][] = [$n, '$g_zone_areas['.$area.']['.($n - 1).']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$area.', '.$n.', false)',
+                        $noBulkMove ? null : [[0, 'Bulk move all nearby entities', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$area.', '.$n.', true)', null, null]], null];
             }
         }
 

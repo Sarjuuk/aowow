@@ -763,7 +763,7 @@ trait spawnHelper
                 }
 
                 if (isset($worldPos[$guid]))
-                    $menu = Util::buildPosFixMenu($worldPos[$guid]['mapId'], $worldPos[$guid]['mapX'], $worldPos[$guid]['mapY'], self::$type, $guid, $areaId, $floor);
+                    $menu = Util::buildPosFixMenu($worldPos[$guid]['mapId'], $worldPos[$guid]['mapX'], $worldPos[$guid]['mapY'], self::$type, $guid, $areaId, $floor, $flags & SPAWNTYPE_MO_TRANSPORT);
 
                 if ($menu)
                     $footer = '<br /><span class="q2">Click to move pin</span>';
