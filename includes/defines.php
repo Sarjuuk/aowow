@@ -15,6 +15,10 @@ define('FILTER_FLAG_STRIP_AOWOW', FILTER_FLAG_STRIP_LOW | FILTER_FLAG_STRIP_HIGH
 define('TDB_WORLD_MINIMUM_VER',  25101);
 define('TDB_WORLD_EXPECTED_VER', 26091);
 
+define('EXIT_OK',       0);
+define('EXIT_ERR',      1);
+define('EXIT_ERR_MISC', 2);                                 // not quite an 'error', more an 'unexpected outcome'
+
 // as of 01.01.2024     https://www.wowhead.com/wotlk/de/spell=40120/{seo}
 //                      https://www.wowhead.com/wotlk/es/search=vuelo
 define('WOWHEAD_LINK', 'https://www.wowhead.com/wotlk/%s/%s%s');

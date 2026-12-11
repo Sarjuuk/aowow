@@ -17,7 +17,7 @@ if (CLI && getcwd().DIRECTORY_SEPARATOR.'prQueue' != __FILE__)
 
 // check if we already have a queue running
 if (!Profiler::queueLock(getmypid()))
-    exit();
+    exit(EXIT_ERR_MISC);
 
 set_time_limit(0);
 
@@ -65,7 +65,7 @@ while (Cfg::get('PROFILER_ENABLE', true))
         // nothing more to do
         Log::info('profiler queue empty - process halted!');
         Profiler::queueFree();
-        exit();
+        exit(EXIT_OK);
     }
 
     if (empty(Profiler::getRealms()[$row['realm']]))
@@ -130,5 +130,6 @@ while (Cfg::get('PROFILER_ENABLE', true))
 
 Profiler::queueFree();
 Log::info('profiler queue halted!');
+exit(EXIT_OK);
 
 ?>

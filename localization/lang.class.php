@@ -63,9 +63,9 @@ class Lang
             return;
 
         if (!file_exists('localization/locale_'.$loc->json().'.php'))
-            die('File for locale '.$loc->name.' not found.');
-        else
-            require 'localization/locale_'.$loc->json().'.php';
+            throw new \Exception('File for locale '.$loc->name.' not found.');
+
+        require 'localization/locale_'.$loc->json().'.php';
 
         foreach ($lang as $k => $v)
             self::$$k = $v;

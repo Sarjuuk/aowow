@@ -61,10 +61,10 @@ class Cfg
         'locales'                  => ['globaljs']
     );
 
-    public static function load() : bool
+    public static function load() : void
     {
         if (!DB::isConnected(DB_AOWOW))
-            return false;
+            throw new \Exception('DB connection not set up!');
 
         $sets = DB::Aowow()->selectAssoc('SELECT `key` AS ARRAY_KEY, `value` AS "0", `flags` AS "1", `cat` AS "2", `default` AS "3", `comment` AS "4" FROM ::config ORDER BY `key` ASC');
         foreach ($sets as $key => [$value, $flags, $catg, $default, $comment])
@@ -98,15 +98,12 @@ class Cfg
         }
 
         if (!count(self::$store))
-        {
-            Log::error('table ::config unexpectedly empty.');
-            return false;
-        }
+            throw new \Exception('table ::config is empty!');
 
-        return self::$isLoaded = true;
+        self::$isLoaded = true;
     }
 
-    public static function add(string $key, /*int|string*/ $value) : string
+    public static function add(string $key, mixed $value) : string
     {
         if (!self::$isLoaded)
             return 'used add() on uninitialized config';
@@ -162,7 +159,7 @@ class Cfg
         return '';
     }
 
-    public static function get(string $key, bool $fromDB = false, bool $fullInfo = false) // : int|float|string
+    public static function get(string $key, bool $fromDB = false, bool $fullInfo = false) : mixed
     {
         $key = strtolower($key);
 
@@ -184,7 +181,7 @@ class Cfg
         return self::$store[$key][self::IDX_VALUE];
     }
 
-    public static function set(string $key, /*int|string*/ $value, ?array &$rebuildFiles = []) : string
+    public static function set(string $key, mixed $value, ?array &$rebuildFiles = []) : string
     {
         if (!self::$isLoaded)
             return 'used set() on uninitialized config';
@@ -314,7 +311,7 @@ class Cfg
     /* internal */
     /************/
 
-    private static function validate(&$value, int $flags = self::FLAG_TYPE_STRING | self::FLAG_PHP, string $comment = ' - ') : string
+    private static function validate(mixed &$value, int $flags = self::FLAG_TYPE_STRING | self::FLAG_PHP, string $comment = ' - ') : string
     {
         $value = preg_replace(self::PATTERN_INVALID_CHARS, '', $value);
 

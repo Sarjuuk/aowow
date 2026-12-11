@@ -2,6 +2,7 @@
 
 namespace Aowow;
 
+
 mb_internal_encoding('UTF-8');
 mb_substitute_character('none');                            // drop invalid chars entirely instead of replacing them with '?'
 error_reporting(E_ALL);
@@ -24,8 +25,18 @@ if ($ext = array_filter($badExt, fn($x) => extension_loaded($x)))
 if (version_compare(PHP_VERSION, '8.4.0') < 0)
     $error .= 'PHP Version <b>8.4</b> or higher required! Your version is <b>'.PHP_VERSION.'</b>.'.PHP_EOL.'Core functions are unavailable!'.PHP_EOL.PHP_EOL;
 
-if ($error)
-    die(CLI ? strip_tags($error) : '<div style="white-space: pre-wrap;">'.$error.'</div>');
+if ($error && CLI)
+{
+    fwrite(STDERR, strip_tags($error));
+    exit(EXIT_ERR);
+}
+else if ($error)
+    exit('<div style="white-space: pre-wrap;">'.$error.'</div>');
+
+
+############
+# Includes #
+############
 
 require_once 'includes/defines.php';
 require_once 'includes/log.class.php';
@@ -45,6 +56,7 @@ if (CLI)
     require_once 'includes/setup/cli.class.php';
     CLI::init();
 }
+
 
 // game client data interfaces
 spl_autoload_register(function (string $class) : void
@@ -131,6 +143,11 @@ spl_autoload_register(function (string $class) : void
         throw new \Exception('could not register type class: '.$cl);
 });
 
+
+#################
+# Error Handler #
+#################
+
 set_error_handler(function(int $errNo, string $errStr, string $errFile, int $errLine) : bool
 {
     // either from test function or handled separately
@@ -157,24 +174,34 @@ set_exception_handler(function (\Throwable $e) : void
 
     if (!CLI)
         (new TemplateResponse())->generateError();
+    else
+        exit(EXIT_ERR);
 });
 
 register_shutdown_function(function() : void
 {
-    // catches E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR
-    if ($e = error_get_last())
-        Log::diagnostic($e['type'], $e['message'], $e['file'], $e['line']);
-
     // defer undisplayed error/exception notes
     if (!CLI && ([$msg, $severity] = Util::getNotes()))
         $_SESSION['notes'][] = [$msg, $severity, 'Deferred issues from previous request'];
+
+    // catches E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR
+    if ($e = error_get_last())
+    {
+        Log::diagnostic($e['type'], $e['message'], $e['file'], $e['line']);
+        if (CLI)
+            exit(EXIT_ERR);
+    }
 });
 
-// Setup DB-Wrapper
+
+#################
+# DB Connection #
+#################
+
 if (file_exists('config/config.php'))
     require_once 'config/config.php';
-else
-    $AoWoWconf = [];
+
+$AoWoWconf ??= [];
 
 if (!empty($AoWoWconf['aowow']['db']))
     DB::load(DB_AOWOW, $AoWoWconf['aowow']);
@@ -185,21 +212,34 @@ if (!empty($AoWoWconf['world']['db']))
 if (!empty($AoWoWconf['auth']['db']))
     DB::load(DB_AUTH, $AoWoWconf['auth']);
 
-if (!empty($AoWoWconf['characters']))
-    foreach ($AoWoWconf['characters'] as $realm => $charDBInfo)
-        if (!empty($charDBInfo))
-            DB::load(DB_CHARACTERS . $realm, $charDBInfo);
+foreach (array_filter($AoWoWconf['characters'] ?? []) as $realm => $charDBInfo)
+    DB::load(DB_CHARACTERS . $realm, $charDBInfo);
 
 $AoWoWconf = null;                                          // empty auths
 
 
-// for CLI and early errors in erb context
-Lang::load(Locale::EN);
+################################
+# Setup Base Language + Config #
+################################
 
-// load config from DB
-if (!Cfg::load())
-    exit;
+try
+{
+    // for CLI and early errors in web context
+    Lang::load(Locale::EN);
 
+    // load config from DB
+    Cfg::load();
+}
+catch (\Exception $e)
+{
+    Log::exception($e);
+    exit(EXIT_ERR);
+}
+
+
+########################
+# Setup User + Session #
+########################
 
 if (!CLI)
 {
@@ -223,11 +263,19 @@ if (!CLI)
     if (User::init())
         User::save();                                       // save user-variables in session
 
-    // hard override locale for this call (should this be here..?)
-    if (isset($_GET['locale']) && ($loc = Locale::tryFrom((int)$_GET['locale'])))
-        Lang::load($loc);
-    else
-        Lang::load(User::$preferedLoc);
+    try
+    {
+        // hard override locale for this call (should this be here..?)
+        if (isset($_GET['locale']) && ($loc = Locale::tryFrom((int)$_GET['locale'])))
+            Lang::load($loc);
+        else
+            Lang::load(User::$preferedLoc);
+    }
+    catch (\Exception $e)
+    {
+        Log::exception($e);
+        (new TemplateResponse())->generateError();
+    }
 }
 
 ?>

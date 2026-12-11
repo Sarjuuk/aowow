@@ -551,7 +551,7 @@ abstract class BaseResponse
     {
         $this->sendNoCacheHeader();
         header('Location: '.($url ?: '.'), true, 302);
-        exit;
+        exit();
     }
 
     protected function forwardToSignIn(string $next = '') : never

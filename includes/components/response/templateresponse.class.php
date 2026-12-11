@@ -718,7 +718,7 @@ class TemplateResponse extends BaseResponse
         $this->buildBasicMetadata(Lang::meta('description', 'error'), useArticle: false);
 
         $this->display(true);
-        exit;
+        exit();
     }
 
     // we do not have this page
@@ -763,7 +763,7 @@ class TemplateResponse extends BaseResponse
         $this->buildBasicMetadata(Lang::meta('description', get_class($this) == self::class ? 'error' : 'home'), useArticle: false);
 
         $this->display(true);
-        exit;
+        exit();
     }
 
     // display brb gnomes
@@ -781,7 +781,7 @@ class TemplateResponse extends BaseResponse
         $this->buildBasicMetadata(Lang::meta('description', 'home'), useArticle: false);
 
         $this->display(true);
-        exit;
+        exit();
     }
 
     protected function display(bool $withError = false) : void

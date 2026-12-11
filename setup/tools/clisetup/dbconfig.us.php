@@ -217,7 +217,17 @@ CLISetup::registerUtility(new class extends UtilityScript
                 {
                     case DB_AOWOW:
                         if (DB::Aowow()->selectCell('SHOW TABLES LIKE %s', 'aowow_dbversion'))
-                            Cfg::load();                    // first time load after successful db setup
+                        {
+                            // first time load after successful db setup
+                            try
+                            {
+                                Cfg::load();
+                            }
+                            catch (\Exception $e)
+                            {
+                                $error[] = ' * '.$e->getMessage();
+                            }
+                        }
                         else
                             $error[] = ' * '.$what.': doesn\'t seem to contain aowow tables!';
                         break;

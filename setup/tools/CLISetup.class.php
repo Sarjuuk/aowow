@@ -242,7 +242,7 @@ class CLISetup
     }
 
     // called from Setup
-    public static function runInitial() : void
+    public static function runInitial(?int &$status) : void
     {
         global $argc, $argv;                                // todo .. find better way? argv, argc are effectivley already global
 
@@ -250,7 +250,6 @@ class CLISetup
         $cmd   = self::getOpt(1 << self::OPT_GRP_SETUP | 1 << self::OPT_GRP_UTIL)[0];
         $us    = &self::$utilScriptRefs[$cmd];
         $inOut = [null, null, null, null];
-        $allOk = true;
 
         $i = 0;
         if ($us::USE_CLI_ARGS)
@@ -270,6 +269,8 @@ class CLISetup
             CLI::write('Database on index '.implode(', ', $dbError).' not yet set up!', Log::LEVEL_ERROR);
             CLI::write('Please use '.CLI::bold('"php aowow --db"').' for setup', Log::LEVEL_ALWAYS);
             CLI::write();
+
+            $status = EXIT_ERR;
             return;
         }
 
@@ -279,33 +280,32 @@ class CLISetup
         if ($us::NOTE_START)
             CLI::write($us::NOTE_START);
 
-        if (!$us->run($inOut))
-            $allOk = false;
+        $status = $us->run($inOut) ? EXIT_OK : EXIT_ERR;
 
         $error = [];
-        if ($allOk && !$us->test($error))
+        if ($status == EXIT_OK && !$us->test($error))
         {
             if ($us::NOTE_ERROR)
                 CLI::write($us::NOTE_ERROR, Log::LEVEL_ERROR);
 
             foreach ($error as $e)
-                CLI::write($e, Log::LEVEL_ALWAYS);
+                CLI::write($e, Log::LEVEL_ERROR);
 
             CLI::write();
-            $allOk = false;
+            $status = EXIT_ERROR;
         }
 
-        if ($allOk)
-            if ($ff = $us->followupFn)
-                if (array_filter($inOut))
-                    self::run($ff, $inOut);
+        if ($status == EXIT_OK && ($ff = $us->followupFn))
+            if (array_filter($inOut))
+                if (!self::run($ff, $inOut))
+                    $status = EXIT_ERR_MISC;
 
         self::siteLock($us::LOCK_SITE == self::LOCK_RESTORE ? self::LOCK_RESTORE : self::LOCK_OFF);
 
         // end
-        if ($us::NOTE_END_OK && $allOk)
+        if ($us::NOTE_END_OK && $status == EXIT_OK)
             CLI::write($us::NOTE_END_OK, Log::LEVEL_OK);
-        else if($us::NOTE_END_FAIL && !$allOk)
+        else if($us::NOTE_END_FAIL && $status != EXIT_OK)
             CLI::write($us::NOTE_END_FAIL, Log::LEVEL_ERROR);
     }
 

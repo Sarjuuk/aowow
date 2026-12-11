@@ -282,7 +282,7 @@ class DB
     public static function Characters(int $realmId) : ?DibiConnection
     {
         if (!isset(self::$optionsCache[DB_CHARACTERS.$realmId]))
-            die('Connection info not found for live database of realm #'.$realmId.'. Aborted.');
+            throw new \Exception('Connection info not found for live database of realm #'.$realmId.'. Aborted.');
 
         return self::getDB(DB_CHARACTERS.$realmId);
     }

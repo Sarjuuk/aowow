@@ -24,16 +24,22 @@ CLISetup::init();
 CLISetup::loadScripts();
 
 if (CLISetup::getOpt('help'))
-    die(CLISetup::writeCLIHelp(true));
-else if (!CLISetup::getOpt(1 << CLISetup::OPT_GRP_SETUP | 1 << CLISetup::OPT_GRP_UTIL))
-    die(CLISetup::writeCLIHelp());
+{
+    CLISetup::writeCLIHelp(true);
+    exit(EXIT_OK);
+}
+if (!CLISetup::getOpt(1 << CLISetup::OPT_GRP_SETUP | 1 << CLISetup::OPT_GRP_UTIL))
+{
+    CLISetup::writeCLIHelp();
+    exit(EXIT_OK);
+}
 
 if (CLISetup::getOpt('delete'))                             // generated with TEMPORARY keyword. Manual deletion is not needed
-    CLI::write('generated dbc_* - tables have been deleted.', Log::LEVEL_INFO);
+    CLI::write('generated dbc_* - tables are temporary!', Log::LEVEL_INFO);
 
-CLISetup::runInitial();
-
-fwrite(STDOUT, "\n");
-exit;
+CLISetup::runInitial($status);
+fwrite(STDOUT, PHP_EOL);
+fwrite(STDERR, PHP_EOL);
+exit($status);
 
 ?>
