@@ -263,7 +263,7 @@ class Profiler
 
     private static function queueInsert(int $realmId, int $guid, int $type, int $localId) : void
     {
-        if ($row = DB::Aowow()->selectRow('SELECT `status` AS "0", UNIX_TIMESTAMP(`lastUpdated`) AS "1" FROM ::profiler_sync WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i', $realmId, $guid, $type, $localId))
+        if ($row = DB::Aowow()->selectRow('SELECT `status` AS "0", UNIX_TIMESTAMP(`lastUpdated`) AS "1" FROM ::profiler_sync WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i', $realmId, $guid, $type))
         {
             [$status, $lastUpdated] = $row;
             // don't reschedule profiles set READY within PROFILER_RESYNC_DELAY
