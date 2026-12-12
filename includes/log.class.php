@@ -37,8 +37,8 @@ final class Log
 
     public static function info(mixed ...$args) : void
     {
-        $dbt = debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1];
-        if ($src = ($dbt['object'] ?? $dbt['class'] ?? '') . ($dbt['type'] ?? '') . ($dbt['function'] ?? ''))
+        $dbt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1];
+        if ($src = ($dbt['class'] ?? '') . ($dbt['type'] ?? '') . ($dbt['function'] ?? ''))
             array_unshift($args, $src.' -');
 
         self::log(self::LEVEL_INFO, self::E_USER_BIT | E_NOTICE, self::formatMessage(...$args));
@@ -46,8 +46,8 @@ final class Log
 
     public static function warn(mixed ...$args) : void
     {
-        $dbt = debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1];
-        if ($src = ($dbt['object'] ?? $dbt['class'] ?? '') . ($dbt['type'] ?? '') . ($dbt['function'] ?? ''))
+        $dbt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1];
+        if ($src = ($dbt['class'] ?? '') . ($dbt['type'] ?? '') . ($dbt['function'] ?? ''))
             array_unshift($args, $src.' -');
 
         self::log(self::LEVEL_WARN, self::E_USER_BIT | E_WARNING, self::formatMessage(...$args), $dbt['file'], $dbt['line']);
@@ -55,8 +55,8 @@ final class Log
 
     public static function error(mixed ...$args) : void
     {
-        $dbt = debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1];
-        if ($src = ($dbt['object'] ?? $dbt['class'] ?? '') . ($dbt['type'] ?? '') . ($dbt['function'] ?? ''))
+        $dbt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1];
+        if ($src = ($dbt['class'] ?? '') . ($dbt['type'] ?? '') . ($dbt['function'] ?? ''))
             array_unshift($args, $src.' -');
 
         self::log(self::LEVEL_ERROR, self::E_USER_BIT | E_ERROR, self::formatMessage(...$args), $dbt['file'], $dbt['line']);
