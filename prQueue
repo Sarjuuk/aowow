@@ -25,9 +25,9 @@ $error = function (int $type, int $realmGUID, int $realmId, int $fetchResult) : 
 {
     $msg = sprintf(match ($type)
     {
-        Type::PROFILE    => '[realm: %i char guid: %i] ',
-        Type::GUILD      => '[realm: %i guild guid: %i] ',
-        Type::ARENA_TEAM => '[realm: %i arena team guid: %i] '
+        Type::PROFILE    => '[realm: %d char guid: %d] ',
+        Type::GUILD      => '[realm: %d guild guid: %d] ',
+        Type::ARENA_TEAM => '[realm: %d arena team guid: %d] '
     }, $realmId, $realmGUID);
 
     match ($fetchResult)
