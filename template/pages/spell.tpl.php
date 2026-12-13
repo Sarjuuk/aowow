@@ -144,8 +144,25 @@ endif;
                         <th><dfn title="<?=Lang::spell('_globCD');?>"><?=Lang::spell('_gcd');?></dfn></th>
                         <td><?=$this->gcd;?></td>
                     </tr>
-
 <?php
+if ($this->auraProc):
+?>
+                    <tr>
+                        <th><?=Lang::spell('_auraProc');?></th>
+                        <td><?=$this->auraProc;?>%</td>
+                    </tr>
+<?php
+endif;
+
+if ($this->maxTargets):
+?>
+                    <tr>
+                        <th><?=Lang::spell('_maxTargets');?></th>
+                        <td><?=$this->maxTargets;?></td>
+                    </tr>
+<?php
+endif;
+
 if ($this->casterAura):
 ?>
                     <tr>

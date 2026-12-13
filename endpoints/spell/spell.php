@@ -34,6 +34,8 @@ class SpellBaseResponse extends TemplateResponse implements ICache
     public  string $school     = '';
     public ?string $dispel     = null;
     public ?string $mechanic   = null;
+    public ?int    $auraProc   = null;
+    public ?int    $maxTargets = null;
     public  string $stances    = '';
     public  string $cooldown   = '';
     public  string $duration   = '';
@@ -208,13 +210,20 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         $this->createAttributesList();      // Spell Attributes listing and SpellFilter links
         $this->createSpellSchool();         // Schools cell and filter link
 
+        if ($_ = $this->subject->getField('dispelType'))
+            $this->dispel = Lang::game('dt', $_);
+        if ($_ = $this->subject->getField('mechanic'))
+            $this->mechanic = Lang::game('me', $_);
+        if (($_ = $this->subject->getField('maxAffectedTargets')) > 1)
+            $this->maxTargets = $_;
+        if (($_ = $this->subject->getField('procChance')) > 0 && $this->subject->canProc())
+            $this->auraProc = min(100, $_);
+
         $this->powerCost = $this->subject->createPowerCostForCurrent();
         $this->castTime  = $this->subject->createCastTimeForCurrent(false);
         $this->level     = $this->subject->getField('spellLevel');
         $this->rangeName = $this->subject->getField('rangeText', true);
         $this->gcd       = DateTime::formatTimeElapsedFloat($this->subject->getField('startRecoveryTime'));
-        $this->dispel    = $this->subject->getField('dispelType') ? Lang::game('dt', $this->subject->getField('dispelType')) : null;
-        $this->mechanic  = $this->subject->getField('mechanic') ? Lang::game('me', $this->subject->getField('mechanic')) : null;
         $this->tooltip   = array(
             $this->subject->getField('iconString'),
             $this->getIconNo(),
@@ -2055,16 +2064,8 @@ class SpellBaseResponse extends TemplateResponse implements ICache
     private function createEffects() : void
     {
         // proc data .. maybe use more information..?
-        $procData = array(
-            'chance'   => $this->subject->getField('procChance'),
-            'cooldown' => 0
-        );
-
-        if ($sp = DB::World()->selectRow('SELECT IF(`ProcsPerMinute` > 0, -`ProcsPerMinute`, `Chance`) AS "chance", `Cooldown` AS "cooldown" FROM `spell_proc` WHERE ABS(`SpellId`) = %i', $this->firstRank))
-        {
-            $procData['chance']   = $sp['chance']   ?: $procData['chance'];
-            $procData['cooldown'] = $sp['cooldown'] ?: $procData['cooldown'];
-        }
+        if (!($procData = DB::World()->selectRow('SELECT IF(`ProcsPerMinute` > 0, -`ProcsPerMinute`, `Chance`) AS "chance", `Cooldown` AS "cooldown" FROM `spell_proc` WHERE ABS(`SpellId`) = %i', $this->firstRank)))
+            $procData['chance'] = $procData['cooldown'] = 0;
 
         $effects  = [];
         $spellIdx = array_unique(array_merge($this->subject->canTriggerSpell(), $this->subject->canTeachSpell()));
