@@ -2503,7 +2503,7 @@ class ItemListFilter extends Filter
         if (!$this->checkInput(parent::V_RANGE, [SPELL_SCHOOL_NORMAL, SPELL_SCHOOL_ARCANE], $crs))
             return null;
 
-        return [DB::OR, ['dmgType1', $crs], ['dmgType2', $crs]];
+        return [DB::AND, ['class', [ITEM_CLASS_WEAPON, ITEM_CLASS_AMMUNITION]], [DB::OR, ['dmgType1', $crs], ['dmgType2', $crs]]];
     }
 
     protected function cbArmorBonus(int $cr, int $crs, string $crv) : ?array
