@@ -95,9 +95,10 @@ class ZonesBaseResponse extends TemplateResponse implements ICache
         $this->lvTabs = new Tabs(['parent' => "\$\$WH.ge('tabs-generic')"]);
 
         $this->lvTabs->addListviewTab(new Listview(array(
-            'data'       => $zones->getListviewData(),
-            'visibleCols'=> $visibleCols ?: null,
-            'hiddenCols' => $hiddenCols  ?: null
+            'data'          => $zones->getListviewData(),
+            'nItemsPerPage' => 50,                          // lvTemplate has -1 (all); WH doesn't show subzones, so it works for them.
+            'visibleCols'   => $visibleCols ?: null,
+            'hiddenCols'    => $hiddenCols  ?: null
         ), ZoneList::$brickFile));
 
 
