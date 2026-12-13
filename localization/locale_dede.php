@@ -1979,7 +1979,7 @@ $lang = array(
             "Kostenrückerstattung bei Fehlschlag"
         ),
         'combatRating'  => array(
-            "Waffenfertigkeit",                     "Verteidigungsfertigkeit",              "Ausweichen",                           "Parrieren",                            "Blocken",
+            "Waffenfertigkeit",                     "Verteidigungsfertigkeit",              "Ausweichen",                           "Parieren",                             "Blocken",
             "Nahkampftrefferchance",                "Fernkampftrefferchance",               "Zaubertrefferchance",                  "kritische Nahkampftrefferchance",      "kritische Fernkampftrefferchance",
             "kritische Zaubertrefferchance",        "erhaltene Nahkampftreffer",            "erhaltene Fernkampftreffer",           "erhaltene Zaubertreffer",              "erhaltene kritische Nahkampftreffer",
             "erhaltene kritische Fernkampftreffer", "erhaltene kritische Zaubertreffer",    "Nahkampftempo",                        "Fernkampftempo",                       "Zaubertempo",
@@ -2000,12 +2000,17 @@ $lang = array(
         'summonControl' => ["Ungesteuert", "Wächter", "Begleiter", "Bezaubert", "Gesteuertes Fahrzeug", "Ungesteuertes Fahrzeug"],
         'summonSlot'    => ["Begleiter", "Feuertotem", "Erdtotem", "Wassertotem", "Lufttotem", "Haustier", "Quest"],
         'unkEffect'     => 'Unknown Effect (%1$d)',
-        // AuraStateType, as checked by SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE; labels are English in all locales
         'auraStates'    => array(
-             1 => "Dodged, parried or blocked",     2 => "Health below 20%",               3 => "Berserking",                     4 => "Frozen",
-             5 => "Judgement",                      7 => "Hunter parry",                  10 => "Victory Rush",                  12 => "Faerie Fire",
-            13 => "Health below 35%",              14 => "Immolate (Conflagrate)",        15 => "Rejuvenation / Regrowth (Swiftmend)", 16 => "Deadly Poison",
-            17 => "Enraged",                       18 => "Bleeding",                      23 => "Health above 75%"
+             1 => "Ausgewichen, pariert oder geblockt",                                          2 => "Gesundheit unter 20 %",
+             3 => "Berserker",                                                                   4 => "Eingefroren",
+             5 => "Richturteil",                                                                 7 => "Pariert",
+             8 => "UNK-8",                                                                      10 => "Siegesrausch",
+            11 => "UNK-11",                                                                     12 => "Feenfeuer",
+            13 => "Gesundheit unter 35 %",                                                      14 => "Feuerbrand (Feuersbrunst)",
+            15 => "Verjüngung / Nachwachsen (Rasche Heilung)",                                  16 => "Tödliches Gift",
+            17 => "Wütend",                                                                     18 => "Blutend",
+            19 => "Boss-Mechanik A",                                                            20 => "UNK-20",
+            22 => "Boss-Mechanik B",                                                            23 => "Gesundheit über 75 %"
         ),
         'destructibleState' => ["Intakt", "Beschädigt", "Zerstört", "Im Wiederaufbau"], // GameObjectDestructibleState
         'effects'       => array(
@@ -2368,7 +2373,7 @@ $lang = array(
             SPELL_ATTR7_RETAIN_COOLDOWN_THROUGH_LOAD                  => 'Abklingzeit beim Laden beibehalten',
             SPELL_ATTR7_IGNORE_COLD_WEATHER_FLYING                    => 'Ignoriere Voraussetzung für Kaltwetterflug',
             SPELL_ATTR7_CANT_DODGE                                    => 'Angriff nicht ausweichbar',
-            SPELL_ATTR7_CANT_PARRY                                    => 'Angriff nicht parrierbar',
+            SPELL_ATTR7_CANT_PARRY                                    => 'Angriff nicht parierbar',
             SPELL_ATTR7_CANT_MISS                                     => 'Angriff nicht verfehlbar',
             SPELL_ATTR7_TREAT_AS_NPC_AOE                              => 'Als NSC-Gebietseffekt behandeln',
             SPELL_ATTR7_BYPASS_NO_RESURRECT_AURA                      => 'Umgehe Auren mit \'Verhindere Wiederbelebung\'',

@@ -249,27 +249,35 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         if (($_ = $this->subject->getField('duration')) && $_ > 0)
             $this->duration = '<a href="?spells&filter=cr=201;crs=3;crv='.($_ / 1000).'">'.DateTime::formatTimeElapsedFloat($_).'</a>';
 
-        $auraState = array(
-            $this->subject->getField('casterAuraSpell'),
-            $this->subject->getField('casterAuraSpellNot'),
-            $this->subject->getField('targetAuraSpell'),
-            $this->subject->getField('targetAuraSpellNot')
+        $auraSpell = array(
+           1 => $this->subject->getField('casterAuraSpell'),
+          -1 => $this->subject->getField('casterAuraSpellNot'),
+           2 => $this->subject->getField('targetAuraSpell'),
+          -2 => $this->subject->getField('targetAuraSpellNot')
         );
-        if ($_ = array_filter($auraState))
+        if ($_ = array_filter($auraSpell))
         {
             $stateData = DB::Aowow()->selectAssoc('SELECT s.id AS ARRAY_KEY, IFNULL(i.`name`, %s) AS "icon", s.name_loc0, s.name_loc2, s.name_loc3, s.name_loc4, s.name_loc6, s.name_loc8 FROM ::spell s LEFT JOIN ::icons i ON s.iconId = i.id WHERE s.id IN %in', DEFAULT_ICON, $_);
 
             foreach ($_ as $idx => $spellId)
             {
                 if (empty($stateData[$spellId]))
-                    Log::info('Spell #'.$this->typeId.' has nonexistent spell #'.$spellId.' as aura state'.($idx % 2 ? ' not' : ''));
-                else if ($idx < 2)
-                    $this->casterAura[$idx % 2] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
+                    Log::info('Spell #'.$this->typeId.' has nonexistent spell #'.$spellId.' as aura spell'.($idx < 0 ? ' not' : ''));
+                else if ($idx % 2)
+                    $this->casterAura[$idx] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
                 else
-                    $this->targetAura[$idx % 2] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
+                    $this->targetAura[$idx] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
             }
         }
 
+        if ($_ = $this->subject->getField('casterAuraState'))
+            $this->casterAura[3]  = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Req. State:' . $_)];
+        if ($_ = $this->subject->getField('casterAuraStateNot'))
+            $this->casterAura[-3] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
+        if ($_ = $this->subject->getField('targetAuraState'))
+            $this->casterAura[4]  = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Req. State:' . $_)];
+        if ($_ = $this->subject->getField('targetAuraStateNot'))
+            $this->casterAura[-4] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
 
         /**************/
         /* Extra Tabs */

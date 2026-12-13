@@ -2001,12 +2001,17 @@ $lang = array(
         'summonControl' => ["[Uncontrolled]", "Gardiens", "Familier", "Charmé", "[Possessed Vehicle]", "[Uncontrolled Vehicle]"],
         'summonSlot'    => ["Familier", "Totem de Feu", "Totem de Terre", "Totem d'Eau", "Totem d'Air", "Familier pacifique", "Quête"],
         'unkEffect'     => 'Unknown Effect (%1$d)',
-        // AuraStateType, as checked by SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE; labels are English in all locales
         'auraStates'    => array(
-             1 => "Dodged, parried or blocked",     2 => "Health below 20%",               3 => "Berserking",                     4 => "Frozen",
-             5 => "Judgement",                      7 => "Hunter parry",                  10 => "Victory Rush",                  12 => "Faerie Fire",
-            13 => "Health below 35%",              14 => "Immolate (Conflagrate)",        15 => "Rejuvenation / Regrowth (Swiftmend)", 16 => "Deadly Poison",
-            17 => "Enraged",                       18 => "Bleeding",                      23 => "Health above 75%"
+             1 => "Esquivé, paré ou bloqué",                                                     2 => "Vie inférieure à 20 %",
+             3 => "Berserker",                                                                   4 => "Gelé",
+             5 => "Jugement",                                                                    7 => "Paré",
+             8 => "UNK-8",                                                                      10 => "Ivresse de la victoire",
+            11 => "UNK-11",                                                                     12 => "Lucioles",
+            13 => "Vie inférieure à 35 %",                                                      14 => "Immolation (Conflagration)",
+            15 => "Récupération / Rétablissement (Prompte guérison)",                           16 => "Poison mortel",
+            17 => "Enragé",                                                                     18 => "Sanguinolent",
+            19 => "Mécanique de boss A",                                                        20 => "UNK-20",
+            22 => "Mécanique de boss B",                                                        23 => "Vie supérieure à 75 %"
         ),
         'destructibleState' => ["Intact", "Endommagé", "Détruit", "En reconstruction"], // GameObjectDestructibleState
         'effects'       => array(

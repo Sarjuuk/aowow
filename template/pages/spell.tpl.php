@@ -152,8 +152,11 @@ if ($this->casterAura):
                         <th><?=Lang::spell('casterAura');?></th>
                         <td colspan="3">
 <?php
-    echo Lang::concat($this->casterAura, callback: function($x, $neg) {
-        return Lang::main($neg ? 'disallowed' : 'required', ['<div style="display:inline-block; line-height: 2.0em;"><a href="?spell='.$x[0].'"><span class="iconsmall"><ins style="background-image: url('.$this->gStaticUrl.'/images/wow/icons/small/'.$x[1].'.jpg);"></ins><del></del></span>'.$x[2].'</a></div>']);
+    echo Lang::concat($this->casterAura, callback: function($x, $idx) {
+        if ($x[0])
+            return Lang::main($idx < 0 ? 'disallowed' : 'required', ['<div style="display:inline-block; line-height: 2.0em;"><a href="?spell='.$x[0].'"><span class="iconsmall"><ins style="background-image: url('.$this->gStaticUrl.'/images/wow/icons/small/'.$x[1].'.jpg);"></ins><del></del></span>'.$x[2].'</a></div>']);
+        else
+            return Lang::main($idx < 0 ? 'disallowed' : 'required', ['<div style="display:inline-block; line-height: 2.0em;">'.$x[2].'</div>']);
     });
 ?>
                         </td>
@@ -167,8 +170,11 @@ if ($this->targetAura):
                         <th><?=Lang::spell('targetAura');?></th>
                         <td colspan="3">
 <?php
-    echo Lang::concat($this->targetAura, callback: function($x, $neg) {
-        return Lang::main($neg ? 'disallowed' : 'required', ['<div style="display:inline-block; line-height: 2.0em;"><a href="?spell='.$x[0].'"><span class="iconsmall"><ins style="background-image: url('.$this->gStaticUrl.'/images/wow/icons/small/'.$x[1].'.jpg);"></ins><del></del></span>'.$x[2].'</a></div>']);
+    echo Lang::concat($this->targetAura, callback: function($x, $idx) {
+        if ($x[0])
+            return Lang::main($idx < 0 ? 'disallowed' : 'required', ['<div style="display:inline-block; line-height: 2.0em;"><a href="?spell='.$x[0].'"><span class="iconsmall"><ins style="background-image: url('.$this->gStaticUrl.'/images/wow/icons/small/'.$x[1].'.jpg);"></ins><del></del></span>'.$x[2].'</a></div>']);
+        else
+            return Lang::main($idx < 0 ? 'disallowed' : 'required', ['<div style="display:inline-block; line-height: 2.0em;">'.$x[2].'</div>']);
     });
 ?>
                         </td>
