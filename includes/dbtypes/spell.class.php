@@ -2558,7 +2558,6 @@ class SpellListFilter extends Filter
             SPELL_ATTR0_REQ_AMMO                      =>  48,
             SPELL_ATTR0_ON_NEXT_SWING                 =>  49,
             SPELL_ATTR0_PASSIVE                       =>  50,
-            SPELL_ATTR0_HIDDEN_CLIENTSIDE             =>  51,
             SPELL_ATTR0_HIDE_IN_COMBAT_LOG            =>  84,
             SPELL_ATTR0_ON_NEXT_SWING_2               =>  52,
             SPELL_ATTR0_DAYTIME_ONLY                  =>  53,
@@ -2724,7 +2723,7 @@ class SpellListFilter extends Filter
         48  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_REQ_AMMO                                                    ], // reqrangedweapon [yn]
         49  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_ON_NEXT_SWING                                               ], // onnextswingplayers [yn]
         50  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_PASSIVE                                                     ], // passivespell [yn]
-        51  => [parent::CR_FLAG,      'attributes1',      SPELL_ATTR1_DONT_DISPLAY_IN_AURA_BAR                                    ], // hiddenaura [yn]
+        51  => [parent::CR_CALLBACK,  'cbHiddenAura'                                                                              ], // hiddenaura [yn]
         52  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_ON_NEXT_SWING_2                                             ], // onnextswingnpcs [yn]
         53  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_DAYTIME_ONLY                                                ], // daytimeonly [yn]
         54  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_NIGHT_ONLY                                                  ], // nighttimeonly [yn]
@@ -3042,6 +3041,17 @@ class SpellListFilter extends Filter
                         ['attributes4', SPELL_ATTR4_NOT_USABLE_IN_ARENA, '&'],
                         [DB::AND, ['recoveryTime', 10 * MINUTE * 1000, '>'], [['attributes4', SPELL_ATTR4_USABLE_IN_ARENA, '&'], 0]]
                     ];
+    }
+
+    protected function cbHiddenAura(int $cr, int $crs, string $crv) : ?array
+    {
+        if (!$this->int2Bool($crs))
+            return null;
+
+        if ($crs)
+            return [DB::OR, ['attributes0', SPELL_ATTR0_HIDDEN_CLIENTSIDE, '&'], ['attributes1', SPELL_ATTR1_DONT_DISPLAY_IN_AURA_BAR, '&']];
+        else
+            return [DB::AND, [['attributes0', SPELL_ATTR0_HIDDEN_CLIENTSIDE, '&'], 0], [['attributes1', SPELL_ATTR1_DONT_DISPLAY_IN_AURA_BAR, '&'], 0]];
     }
 
     protected function cbBandageSpell(int $cr, int $crs, string $crv) : ?array
