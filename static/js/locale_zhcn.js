@@ -2866,6 +2866,7 @@ var LANG = {
 
     lvzone_xman: "$1-玩家",
     lvzone_xvx:  "$1v$2",
+    lvzone_partof: "所属区域", // aowow - custom
 
     lvpet_exotic: "异域的",
 

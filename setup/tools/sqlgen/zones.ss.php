@@ -74,6 +74,9 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         foreach ($baseData as $bd)
             DB::Aowow()->qry('INSERT INTO ::zones VALUES %l', $bd);
 
+        // make subzones inherit its level range + faction from its parent
+        DB::Aowow()->qry('UPDATE ::zones c JOIN ::zones p ON p.`id` = c.`parentArea` SET c.`levelMin` = p.`levelMin`, c.`levelMax` = p.`levelMax`, c.`faction` = p.`faction` WHERE c.`levelMin` = 0 AND c.`levelMax` = 0');
+
         // attach DeathknightStart dungeon to Eastern Kingdoms
         DB::Aowow()->query('UPDATE ::zones SET `category` = 0 WHERE `parentArea` = 4298 OR `id` = 4298');
 

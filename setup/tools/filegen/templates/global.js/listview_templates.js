@@ -3675,32 +3675,34 @@ Listview.templates = {
 
                     $WH.ae(td, wrapper);
 
-                    if (zone.subzones) {
+                    // aowow - custom start
+                    if (zone.subzones)
+                    {
                         if (zone.subzones.length == 1 && zone.subzones[0] == zone.id)
                             return;
 
-                        var nRows = parseInt(zone.subzones.length / 3);
-                        if (nRows != (zone.subzones.length / 3))
-                            nRows++;
+                        var nRows = Math.ceil(zone.subzones.length / 3);
 
                         wrapper.style.position = 'relative';
-                        wrapper.style.minHeight = ((nRows * 12) + 19) + 'px';
+                        wrapper.style.minHeight = Math.max(nRows * 12 + 8, 19) + 'px';
 
-                        var d = $WH.ce('div');
-                        d.className       = 'small';
-                        d.style.fontStyle = 'italic';
-                        d.style.position  = 'absolute';
-                        d.style.right     = '2px';
-                        d.style.bottom    = '2px';
-                        d.style.textAlign = 'right';
+                        var d = $WH.ce('div', {className: 'small'});
+                        $(d).css({fontStyle: 'italic', position: 'absolute', right: '2px', bottom: '2px', textAlign: 'right'});
 
-                        for (i in zone.subzones) {
-                            if (!g_gatheredzones[zone.subzones[i]]) {
+                        if (zone.parent)
+                            $WH.ae(d, $WH.ce('span', {className: 'q0'}, $WH.ct(LANG.lvzone_partof + LANG.colon)));
+
+                        for (i in zone.subzones)
+                        {
+                            if (!g_gatheredzones[zone.subzones[i]])
                                 continue;
-                            }
 
-                            if (i > 0) {
+                            if (i > 0)
+                            {
                                 $WH.ae(d, $WH.ct(LANG.comma));
+
+                                if (!(i % 3))
+                                    $WH.ae(d, $WH.ce('br'));
                             }
 
                             var a = $WH.ce('a');
@@ -3710,17 +3712,24 @@ Listview.templates = {
                             a.href = '?zone=' + zone.subzones[i];
                             $WH.st(a, g_gatheredzones[zone.subzones[i]]['name_' + Locale.getName()]);
                             $WH.ae(d, a);
+
                         }
 
                         $WH.ae(wrapper, d);
                     }
+                    // aowow - custom end
                 },
                 getVisibleText: function(zone) {
                     var buff = zone.name + Listview.funcBox.getExpansionText(zone);
 
-                    if (zone.instance == 5 || zone.instance == 8) {
+                    // aowow - custom start
+                    for (i in zone.subzones || [])
+                        if (g_gatheredzones[zone.subzones[i]])
+                            buff += ' ' + g_gatheredzones[zone.subzones[i]]['name_' + Locale.getName()];
+                    // aowow - custom end
+
+                    if (zone.instance == 5 || zone.instance == 8)
                         buff += ' heroic';
-                    }
 
                     return buff;
                 }
