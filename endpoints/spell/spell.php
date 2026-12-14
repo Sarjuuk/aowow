@@ -284,9 +284,9 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         if ($_ = $this->subject->getField('casterAuraStateNot'))
             $this->casterAura[-3] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
         if ($_ = $this->subject->getField('targetAuraState'))
-            $this->casterAura[4]  = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Req. State:' . $_)];
+            $this->targetAura[4]  = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Req. State:' . $_)];
         if ($_ = $this->subject->getField('targetAuraStateNot'))
-            $this->casterAura[-4] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
+            $this->targetAura[-4] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
 
         /**************/
         /* Extra Tabs */
