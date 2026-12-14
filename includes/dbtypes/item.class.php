@@ -1598,30 +1598,29 @@ class ItemList extends DBTypeList
         return true;
     }
 
-    private function getFeralAP() : float
+    private function getFeralAP() : int
     {
         // must be weapon
         if ($this->curTpl['class'] != ITEM_CLASS_WEAPON)
-            return 0.0;
+            return 0;
 
         // thats fucked up..
         if (!$this->curTpl['delay'])
-            return 0.0;
+            return 0;
 
         // must have enough damage
-        $dps = ($this->curTpl['tplDmgMin1'] + $this->curTpl['dmgMin2'] + $this->curTpl['tplDmgMax1'] + $this->curTpl['dmgMax2']) / (2 * $this->curTpl['delay'] / 1000);
-        if ($dps <= 54.8)
-            return 0.0;
+        if (($dps = (($this->curTpl['tplDmgMin1'] + $this->curTpl['dmgMin2'] + $this->curTpl['tplDmgMax1'] + $this->curTpl['dmgMax2']) / (2 * $this->curTpl['delay'] / 1000)) - 54.8) <= 0)
+            return 0;
 
         // test druid usability
         if ($this->curTpl['subClass'] == ITEM_SUBCLASS_MISC_WEAPON)
-            return $dps * 14;
+            return intval($dps * 14);
 
         if (static::$feralWeaponMask ??= DB::Aowow()->selectCell('SELECT `weaponTypeMask` FROM ::classes WHERE `id` = %i', ChrClass::DRUID->value))
             if ((1 << $this->curTpl['subClass']) & static::$feralWeaponMask)
-                return $dps * 14;
+                return intval($dps * 14);
 
-        return round(($dps - 54.8) * 14);
+        return 0;
     }
 
     public function isRangedWeapon() : bool
