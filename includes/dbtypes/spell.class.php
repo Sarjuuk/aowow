@@ -833,8 +833,13 @@ class SpellList extends DBTypeList
             $maxBase += (int)(($level - $baseLvl) * $rppl);
             $maxBase *= $nTicks;
 
-            $modMin = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(floor($min)).':'.floor($rppl * 100 * $nTicks).'-->';
-            $modMax = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(ceil($max)).':'.floor($rppl * 100 * $nTicks).'-->';
+            // since the number in the tooltip is always(?) positive, depending on the sign of the base amount, the rppl may need to be inverted
+            $pplTotal = floor($rppl * 100 * $nTicks);
+            if ($pplTotal < 0 && $min < 0)
+                $pplTotal *= -1;
+
+            $modMin = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(floor($min)).':'.$pplTotal.'-->';
+            $modMax = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(ceil($max)).':'.$pplTotal.'-->';
 
             $scaling = self::TOOLTIP_SCALING_RPPL;
         }
