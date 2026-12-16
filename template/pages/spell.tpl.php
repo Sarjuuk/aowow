@@ -361,6 +361,10 @@ if ($this->attributes):
 
                 </table>
 
+<?php
+    $this->brick('markup', ['markup' => $this->eventScript]);
+?>
+
                 <h2 class="clear"><?=Lang::main('related');?></h2>
             </div>
 

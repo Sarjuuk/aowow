@@ -42,6 +42,7 @@ class GameObjectList extends DBTypeList
             $curTpl['mStone']    =
             $curTpl['capture']   =
             $curTpl['lootStack'] = null;
+            $curTpl['events']    =
             $curTpl['spells']    = [];
 
             if (in_array($curTpl['type'], [OBJECT_GOOBER, OBJECT_RITUAL, OBJECT_SPELLCASTER, OBJECT_FLAGSTAND, OBJECT_FLAGDROP, OBJECT_AURA_GENERATOR, OBJECT_TRAP]))
@@ -53,17 +54,33 @@ class GameObjectList extends DBTypeList
             switch ($curTpl['type'])
             {
                 case OBJECT_CHEST:
-                case OBJECT_FISHINGHOLE:
-                    $curTpl['lootStack'] = explode(' ', $curTpl['miscInfo']);
+                    $_ = explode(' ', $curTpl['miscInfo']);
+                    $curTpl['events']    = array_slice($_, 0, 1);
+                    $curTpl['lootStack'] = array_slice($_, 1);
                     break;
                 case OBJECT_CAPTURE_POINT:
-                    $curTpl['capture'] = explode(' ', $curTpl['miscInfo']);
+                    $_ = explode(' ', $curTpl['miscInfo']);
+                    $curTpl['events']  = array_slice($_, 0, 8);
+                    $curTpl['capture'] = array_slice($_, 8);
+                    break;
+                case OBJECT_MO_TRANSPORT:
+                    $_ = explode(' ', $curTpl['miscInfo']);
+                    $curTpl['events']    = array_slice($_, 0, 2);
+                    $curTpl['transport'] = array_slice($_, 2);
+                    break;
+                case OBJECT_FISHINGHOLE:
+                    $curTpl['lootStack'] = explode(' ', $curTpl['miscInfo']);
                     break;
                 case OBJECT_MEETINGSTONE:
                     $curTpl['mStone'] = explode(' ', $curTpl['miscInfo']);
                     break;
-                case OBJECT_MO_TRANSPORT:
-                    $curTpl['transport'] = explode(' ', $curTpl['miscInfo']);
+                case OBJECT_FLAGDROP:
+                case OBJECT_CHAIR:
+                case OBJECT_TRANSPORT:
+                case OBJECT_GOOBER:
+                case OBJECT_CAMERA:
+                case OBJECT_DESTRUCTIBLE_BUILDING:
+                    $curTpl['events']  = explode(' ', $curTpl['miscInfo']);
                     break;
             }
 

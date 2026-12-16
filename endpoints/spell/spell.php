@@ -44,10 +44,11 @@ class SpellBaseResponse extends TemplateResponse implements ICache
     public  array  $tooltip    = [];
 
     private SpellList $subject;
-    private int       $firstRank    = 0;
-    private array     $modelInfo    = [];
-    private array     $difficulties = [];
-    private int       $mapType      = 0;
+    private ?int      $sfObjectId   = null;
+    private  int      $firstRank    = 0;
+    private  array    $modelInfo    = [];
+    private  array    $difficulties = [];
+    private  int      $mapType      = 0;
 
     public function __construct(string $id)
     {
@@ -242,6 +243,29 @@ class SpellBaseResponse extends TemplateResponse implements ICache
             default => ''                                   // n/a
         };
 
+        // Event Scripts
+        $evtIds = [];
+        for ($i = 1; $i < 4; $i++)
+            if ($this->subject->getField('effect'.$i.'Id') == SPELL_EFFECT_SEND_EVENT)
+                if ($_ = $this->subject->getField('effect'.$i.'MiscValue'))
+                    $evtIds[] = $_;
+
+        if ($evtIds)
+        {
+            // so, there is a very good chance a spell that triggers an event is tied to a spell focus. use that to determine map/area
+            $miscData = [];
+            if ($this->sfObjectId && ($sfoSpawns = DB::Aowow()->selectAssoc('SELECT `areaId`, `floor`, `mapId` FROM ::objects_spawns WHERE `typeId` = %i GROUP BY `areaId`, `floor`', $this->sfObjectId)))
+                if (count($sfoSpawns) == 1)                 // only if the zone was unique
+                    $miscData = current($sfoSpawns);
+
+            $evt = new EventScript(EventScriptType::EVENT, $evtIds, $miscData);
+            if ($evt->prepare())
+            {
+                $this->extendGlobalData($evt->getJSGlobals());
+                $this->eventScript = $evt->getMarkup();
+            }
+        }
+
         // serverside spells may have a rangeId of 0
         $min = $this->subject->getField('rangeMinHostile') ?: 0;
         $max = $this->subject->getField('rangeMaxHostile') ?: 0;
@@ -295,6 +319,7 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         $this->lvTabs = new Tabs(['parent' => "\$\$WH.ge('tabs-generic')"], 'tabsRelated', true);
 
         $ubSAI = SmartAI::getOwnerOfSpellCast($this->typeId);
+        $ubEvt = EventScript::getOwnerOfSpellCast($this->typeId);
 
         // unlocks
         [$tabUnlocksObject, $tabUnlocksItem] = $this->tabUnlocks();
@@ -2660,13 +2685,13 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         // spell focus
         if ($_ = $this->subject->getField('spellFocusObject'))
         {
-            if ($sfObj = DB::Aowow()->selectRow('SELECT * FROM ::spellfocusobject WHERE `id` = %i', $_))
+            if ($sfo = DB::Aowow()->selectRow('SELECT * FROM ::spellfocusobject WHERE `id` = %i', $_))
             {
-                $n = Util::localizedString($sfObj, 'name');
+                $n = Util::localizedString($sfo, 'name');
                 if (!is_null(GameObjectListFilter::getCriteriaIndex(50, $_)))
                     $n = '[url=?objects&filter=cr=50;crs='.$_.';crv=0]'.$n.'[/url]';
-                else if ($objId = DB::Aowow()->selectCell('SELECT `id` FROM ::objects WHERE `spellFocusId` = %i', $_))
-                    $n = '[url=?object='.$objId.']'.$n.'[/url]';
+                else if ($this->sfObjectId = DB::Aowow()->selectCell('SELECT `id` FROM ::objects WHERE `spellFocusId` = %i', $_))
+                    $n = '[url=?object='.$this->sfObjectId.']'.$n.'[/url]';
 
                 $infobox[] =  Lang::game('requires2').' '.$n;
             }

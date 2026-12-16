@@ -592,8 +592,9 @@ trait listviewHelper
 */
 trait spawnHelper
 {
-    private string $spawnsTable = '';
-    private array  $spawnResult = array(
+    private string $spawnsTable    = '';
+    public private(set) array  $waypointEvents = [];
+    private array  $spawnResult    = array(
         SPAWNINFO_FULL  => null,
         SPAWNINFO_SHORT => null,
         SPAWNINFO_ZONES => null,
@@ -682,19 +683,30 @@ trait spawnHelper
                 foreach ($wPoints as $i => $p)
                 {
                     $label = [Lang::npc('waypoint').Lang::main('colon').$p['point']];
+                    $color = $wpIdx;
 
                     if ($p['wait'])
+                    {
                         $label[] = Lang::npc('wait').Lang::main('colon').DateTime::formatTimeElapsedFloat($p['wait']);
+                        // being cheeky here: wait only exists for MO Transports, which generaly only have one spawn. so we can freely use icon colors
+                        $color = 3;
+                    }
                     if (!empty($p['arrivalEventId']))       // gameobjects
+                    {
                         $label[] = 'on arrival: emit event #'.$p['arrivalEventId'];
+                        $this->waypointEvents[] = $p['arrivalEventId'];
+                    }
                     if (!empty($p['departureEventId']))     // gameobjects
+                    {
                         $label[] = 'on departure: emit event #'.$p['departureEventId'];
+                        $this->waypointEvents[] = $p['departureEventId'];
+                    }
                     if (!empty($p['action']))               // creatures
                         $label[] = lang::main('parensFmt', ['emit event #'.$p['action'], $p['actionChance']]);
 
                     $opts = array(                          // \0 doesn't get printed and tricks Util::toJSON() into handling this as a string .. i feel slightly dirty now
                         'label' => "\0$<br /><span class=\"q0\">".implode('<br />', $label).'</span>',
-                        'type'  => $wpIdx
+                        'type'  => $color
                     );
 
                     // connective line

@@ -97,6 +97,13 @@ spl_autoload_register(function (string $class) : void
 {
     switch ($class)
     {
+        case __NAMESPACE__.'\EventScript':
+        case __NAMESPACE__.'\EventScriptCommand':
+        case __NAMESPACE__.'\EventScriptType':
+            require_once 'includes/components/EventScript/EventScript.class.php';
+            require_once 'includes/components/EventScript/EventScriptCommand.class.php';
+            require_once 'includes/components/EventScript/EventScriptType.class.php';
+            break;
         case __NAMESPACE__.'\SmartAI':
         case __NAMESPACE__.'\SmartEvent':
         case __NAMESPACE__.'\SmartAction':

@@ -240,49 +240,11 @@ class Game
                 if ($t['soundId'])
                     $soundIds[] = $t['soundId'];
 
-                $msg = Util::localizedString($t, 'text');
-                if (!$msg)
-                    continue;
-
-                // fixup .. either set %s for emotes or dont >.<
-                if (in_array($t['talkType'], [2, 16]) && strpos($msg, '%s') === false)
-                    $msg = '%s '.$msg;
-
-                // fixup: bad case-insensitivity
-                $msg = UIText::format(str_replace('%S', '%s', $msg), $asHTML ? Lang::FMT_HTML : Lang::FMT_MARKUP);
-
-                if ($talkSource)
-                    $msg = sprintf($msg, $talkSource);
-
-                // convert [old, new] talkType to css compatible
-                $t['talkType'] = match ((int)$t['talkType'])
+                if ($text = self::formatCreatureQuote($t, $asHTML ? Lang::FMT_HTML : Lang::FMT_MARKUP, $talkSource))
                 {
-                    0, 12   => 2,                           // say - yellow-ish
-                    1, 14   => 1,                           // yell - dark red
-                    2, 16,                                  // emote
-                    3, 41   => 4,                           // boss emote - orange
-                    4, 15,                                  // whisper
-                    5, 42   => 3,                           // boss whisper - pink-ish
-                    default => 2
-                };
-
-                // prefix
-                $prefix = '';
-                if ($t['talkType'] != 4)
-                    $prefix = ($talkSource ?: '%s').' '.Lang::npc('textTypes', $t['talkType']).Lang::main('colon').($t['lang'] ? '['.Lang::game('languages', $t['lang']).'] ' : ' ');
-
-                if ($asHTML)
-                    $msg = '<div><span class="s'.$t['talkType'].'">'.$prefix.($t['range'] ? sprintf(Util::$dfnString, Lang::npc('textRanges', $t['range']), $msg) : $msg).'</span></div>';
-                else
-                    $msg = '[div][span class=s'.$t['talkType'].']'.$prefix.html_entity_decode($msg).'[/span][/div]';
-
-                $line = array(
-                    'range'  => $t['range'],
-                    'text'   => $msg
-                );
-
-                $nQuotes++;
-                $group[] = $line;
+                    $nQuotes++;
+                    $group[] = ['range' => $t['range'], 'text' => $text];
+                }
             }
 
             if ($group)
@@ -290,6 +252,39 @@ class Game
         }
 
         return [$quotes, $nQuotes, $soundIds];
+    }
+
+    public static function formatCreatureQuote(array $bctData, int $fmt, string $talkSource = '') : ?string
+    {
+        if (!($msg = Util::localizedString($bctData, 'text')))
+            return null;
+
+        // fixup .. either set %s for emotes or dont >.<
+        if (in_array($bctData['talkType'], [2, 16]) && strpos($msg, '%s') === false)
+            $msg = '%s '.$msg;
+
+        // fixup: bad case-insensitivity
+        $msg = UIText::format(str_replace('%S', '%s', $msg), $fmt);
+
+        if ($talkSource)
+            $msg = sprintf($msg, $talkSource);
+
+        // convert [old, new] talkType to css compatible
+        self::fixTalkType($bctData['talkType']);
+
+        // prefix
+        $prefix = '';
+        if ($bctData['talkType'] != 4)
+            $prefix = ($talkSource ?: '%s').' '.Lang::npc('textTypes', $bctData['talkType']).Lang::main('colon').($bctData['lang'] ? '['.Lang::game('languages', $bctData['lang']).'] ' : ' ');
+
+        $msg = match ($fmt)
+        {
+            Lang::FMT_HTML   => '<div><span class="s'.$bctData['talkType'].'">'.$prefix.(!empty($bctData['range']) ? sprintf(Util::$dfnString, Lang::npc('textRanges', $bctData['range']), $msg) : $msg).'</span></div>',
+            Lang::FMT_MARKUP => '[div][span class=s'.$bctData['talkType'].']'.$prefix.html_entity_decode($msg).'[/span][/div]',
+            default          => $prefix.$msg
+        };
+
+        return $msg;
     }
 
     public static function skinningSkillForCreatureLevel(int $level) : int
@@ -399,6 +394,20 @@ class Game
         }
 
         return $x;
+    }
+
+    public static function fixTalkType(int &$tt) : void
+    {
+        $tt = match ($tt)
+        {
+            0, 12   => 2,                                   // say - yellow-ish
+            1, 14   => 1,                                   // yell - dark red
+            2, 16,                                          // emote
+            3, 41   => 4,                                   // boss emote - orange
+            4, 15,                                          // whisper
+            5, 42   => 3,                                   // boss whisper - pink-ish
+            default => 2
+        };
     }
 }
 
