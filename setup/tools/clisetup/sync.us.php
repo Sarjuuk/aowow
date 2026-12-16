@@ -36,7 +36,7 @@ CLISetup::registerUtility(new class extends UtilityScript
             [$s, $b] = $this->handleCLIOpt();
             if (!$s && !$b && !CLISetup::getOpt('setup'))
             {
-                CLI::write('[sync] no valid table names supplied', CLI::LOG_ERROR);
+                CLI::write('[sync] no valid table names supplied', Log::LEVEL_ERROR);
                 return false;
             }
         }

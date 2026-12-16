@@ -18,7 +18,7 @@ class AdminSiteconfigActionRemoveResponse extends TextResponse
     {
         if (!$this->assertGET('key'))
         {
-            trigger_error('AdminSiteconfigActionRemoveResponse - malformed request received', E_USER_WARNING);
+            Log::info('malformed request received');
             $this->result = Lang::main('intError');
             return;
         }

@@ -1829,6 +1829,8 @@ $lang = array(
         '_seeMore'      => "[See more]",
         '_rankRange'    => "排名:&nbsp;%d&nbsp;-&nbsp;%d",
         '_showXmore'    => "[Show %d More]",
+        '_auraProc'     => "光环触发几率",
+        '_maxTargets'   => "最大目标", // %d - 默认
         'chanceToBlock' => "%.2f%%格挡几率",
         'chanceToCrit'  => "%.2f%%爆击几率",
         'chanceToDodge' => "%.2f%%闪躲几率",
@@ -2001,12 +2003,17 @@ $lang = array(
         'summonControl' => ['[Uncontrolled]', "守护者", "宠物", "被魅惑", '[Possessed Vehicle]', '[Uncontrolled Vehicle]'],
         'summonSlot'    => ["宠物", "火焰图腾", "大地图腾", "水图腾", "空气图腾", "非战斗宠物", "任务"],
         'unkEffect'     => '未知效果 (%1$d)',
-        // AuraStateType, as checked by SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE; labels are English in all locales
         'auraStates'    => array(
-             1 => "Dodged, parried or blocked",     2 => "Health below 20%",               3 => "Berserking",                     4 => "Frozen",
-             5 => "Judgement",                      7 => "Hunter parry",                  10 => "Victory Rush",                  12 => "Faerie Fire",
-            13 => "Health below 35%",              14 => "Immolate (Conflagrate)",        15 => "Rejuvenation / Regrowth (Swiftmend)", 16 => "Deadly Poison",
-            17 => "Enraged",                       18 => "Bleeding",                      23 => "Health above 75%"
+             1 => "闪避、招架或格挡", 2 => "生命值低于20%",
+             3 => "狂暴", 4 => "冰封",
+             5 => "审判", 7 => "招架",
+             8 => "UNK-8", 10 => "乘胜追击",
+            11 => "UNK-11", 12 => "精灵之火",
+            13 => "生命值低于35%", 14 => "献祭（燃烧）",
+            15 => "回春术/愈合（迅捷治愈）", 16 => "致命药膏",
+            17 => "暴怒", 18 => "流血",
+            19 => "首领机制A", 20 => "UNK-20",
+            22 => "首领机制B", 23 => "生命值高于75%"
         ),
         'destructibleState' => ["完好", "受损", "被摧毁", "重建中"], // GameObjectDestructibleState
         'effects'       => array(

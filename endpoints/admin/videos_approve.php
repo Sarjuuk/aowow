@@ -18,7 +18,7 @@ class AdminVideosActionApproveResponse extends TextResponse
     {
         if (!$this->assertGET('id'))
         {
-            trigger_error('AdminVideosActionApproveResponse - videoId empty', E_USER_WARNING);
+            Log::info('VideoId empty');
             return;
         }
 
@@ -39,6 +39,6 @@ class AdminVideosActionApproveResponse extends TextResponse
         }
 
         if ($errIds = array_diff($this->_get['id'], array_keys($viEntries)))
-            trigger_error('AdminVideosActionApproveResponse - video(s) #'.implode(', #', $errIds).' not in db or already approved', E_USER_WARNING);
+            Log::warn('Video(s)', $errIds, 'not in db or already approved');
     }
 }

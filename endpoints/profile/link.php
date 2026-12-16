@@ -31,7 +31,7 @@ class ProfileLinkResponse extends TextResponse
     {
         if (!$this->assertGET('id'))
         {
-            trigger_error('ProfileLinkResponse - profileId empty', E_USER_WARNING);
+            Log::info('ProfileId empty');
             return;
         }
 
@@ -43,7 +43,7 @@ class ProfileLinkResponse extends TextResponse
         );
 
         if (!is_int($newId))
-            trigger_error('ProfileLinkResponse - some of the profileIds were custom or do not exist', E_USER_WARNING);
+            Log::info('ProfileId', $this->_get['id'], 'is a custom profile or does not exist');
     }
 }
 

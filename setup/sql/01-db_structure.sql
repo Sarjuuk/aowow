@@ -935,8 +935,9 @@ DROP TABLE IF EXISTS `aowow_errors`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `aowow_errors` (
-  `date` int(10) unsigned DEFAULT NULL,
+  `date` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `version` tinyint(3) unsigned NOT NULL,
+  `occurences` smallint NOT NULL DEFAULT 1,
   `phpError` smallint(5) unsigned NOT NULL,
   `file` varchar(150) NOT NULL,
   `line` smallint(5) unsigned NOT NULL,
@@ -2292,9 +2293,9 @@ CREATE TABLE `aowow_profiler_sync` (
   `realmGUID` int(10) unsigned NOT NULL,
   `type` smallint(5) unsigned NOT NULL,
   `typeId` int(10) unsigned NOT NULL,
-  `requestTime` int(10) unsigned NOT NULL,
   `status` tinyint(3) unsigned NOT NULL,
   `errorCode` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `lastUpdated` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY `realm_realmGUID_type_typeId` (`realm`,`realmGUID`,`type`),
   UNIQUE KEY `type_typeId` (`type`,`typeId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2480,7 +2481,6 @@ CREATE TABLE `aowow_quests` (
   `objectiveText4_loc6` text DEFAULT NULL,
   `objectiveText4_loc8` text DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `nextQuestIdChain` (`nextQuestIdChain`),
   KEY `idx_name0` (`name_loc0`),
   KEY `idx_name2` (`name_loc2`),
   KEY `idx_name3` (`name_loc3`),
@@ -2523,7 +2523,12 @@ CREATE TABLE `aowow_quests` (
   KEY `idx_reqsourceitem1` (`reqSourceItemId1`),
   KEY `idx_reqsourceitem2` (`reqSourceItemId2`),
   KEY `idx_reqsourceitem3` (`reqSourceItemId3`),
-  KEY `idx_reqsourceitem4` (`reqSourceItemId4`)
+  KEY `idx_reqsourceitem4` (`reqSourceItemId4`),
+  KEY `idx_breadcrumb` (`breadcrumbForQuestId`),
+  KEY `idx_nextQuest` (`nextQuestId`),
+  KEY `idx_prevQuest` (`prevQuestId`),
+  KEY `idx_exclusiveGroup` (`exclusiveGroup`),
+  KEY `idx_nextChain` (`nextQuestIdChain`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -2945,6 +2950,10 @@ CREATE TABLE `aowow_spell` (
   `stanceMaskNot` int(11) unsigned NOT NULL,
   `targets` mediumint(8) unsigned NOT NULL,
   `spellFocusObject` smallint(5) unsigned NOT NULL,
+  `casterAuraState` tinyint(3) unsigned NOT NULL,
+  `targetAuraState` tinyint(3) unsigned NOT NULL,
+  `casterAuraStateNot` tinyint(3) unsigned NOT NULL,
+  `targetAuraStateNot` tinyint(3) unsigned NOT NULL,
   `casterAuraSpell` mediumint(8) unsigned NOT NULL,
   `targetAuraSpell` mediumint(8) unsigned NOT NULL,
   `casterAuraSpellNot` mediumint(8) unsigned NOT NULL,

@@ -61,10 +61,10 @@ class Cfg
         'locales'                  => ['globaljs']
     );
 
-    public static function load() : bool
+    public static function load() : void
     {
         if (!DB::isConnected(DB_AOWOW))
-            return false;
+            throw new \Exception('DB connection not set up!');
 
         $sets = DB::Aowow()->selectAssoc('SELECT `key` AS ARRAY_KEY, `value` AS "0", `flags` AS "1", `cat` AS "2", `default` AS "3", `comment` AS "4" FROM ::config ORDER BY `key` ASC');
         foreach ($sets as $key => [$value, $flags, $catg, $default, $comment])
@@ -73,20 +73,20 @@ class Cfg
 
             if ($err = self::validate($value, $flags, $comment))
             {
-                self::throwError('Aowow config '.strtoupper($key).' failed validation and was skipped: '.$err);
+                Log::error('Aowow config '.strtoupper($key).' failed validation and was skipped: '.$err);
                 continue;
             }
 
             if ($flags & self::FLAG_INTERNAL)
             {
-                self::throwError('Aowow config '.strtoupper($key).' is flagged as internaly generated and should not have been set in DB.');
+                Log::error('Aowow config '.strtoupper($key).' is flagged as internaly generated and should not have been set in DB.');
                 continue;
             }
 
             if ($flags & self::FLAG_ON_LOAD_FN)
             {
                 if (!method_exists(__CLASS__, $key))
-                    self::throwError('Aowow config '.strtoupper($key).' flagged for onLoadFN handling, but no handler was set');
+                    Log::error('Aowow config '.strtoupper($key).' flagged for onLoadFN handling, but no handler was set');
                 else
                     self::{$key}($value);
             }
@@ -97,16 +97,13 @@ class Cfg
             self::$store[strtolower($key)] = [$value, $flags, $catg, $default, $comment];
         }
 
-        if (CLI && !count(self::$store))
-        {
-            CLI::write('Cfg::load - aowow_config unexpectedly empty.', CLI::LOG_WARN);
-            return false;
-        }
+        if (!count(self::$store))
+            throw new \Exception('table ::config is empty!');
 
-        return self::$isLoaded = true;
+        self::$isLoaded = true;
     }
 
-    public static function add(string $key, /*int|string*/ $value) : string
+    public static function add(string $key, mixed $value) : string
     {
         if (!self::$isLoaded)
             return 'used add() on uninitialized config';
@@ -162,14 +159,14 @@ class Cfg
         return '';
     }
 
-    public static function get(string $key, bool $fromDB = false, bool $fullInfo = false) // : int|float|string
+    public static function get(string $key, bool $fromDB = false, bool $fullInfo = false) : mixed
     {
         $key = strtolower($key);
 
         if (!isset(self::$store[$key]))
         {
             if (self::$isLoaded)
-                self::throwError('cfg not defined: '.strtoupper($key));
+                Log::error('cfg not defined: '.$key);
 
             return null;
         }
@@ -184,7 +181,7 @@ class Cfg
         return self::$store[$key][self::IDX_VALUE];
     }
 
-    public static function set(string $key, /*int|string*/ $value, ?array &$rebuildFiles = []) : string
+    public static function set(string $key, mixed $value, ?array &$rebuildFiles = []) : string
     {
         if (!self::$isLoaded)
             return 'used set() on uninitialized config';
@@ -314,7 +311,7 @@ class Cfg
     /* internal */
     /************/
 
-    private static function validate(&$value, int $flags = self::FLAG_TYPE_STRING | self::FLAG_PHP, string $comment = ' - ') : string
+    private static function validate(mixed &$value, int $flags = self::FLAG_TYPE_STRING | self::FLAG_PHP, string $comment = ' - ') : string
     {
         $value = preg_replace(self::PATTERN_INVALID_CHARS, '', $value);
 
@@ -374,14 +371,6 @@ class Cfg
                 $msg .= explode('0m]', $o)[1]."<br />\n";
 
         return $msg;
-    }
-
-    private static function throwError($msg) : void
-    {
-        if (CLI)
-            CLI::write($msg, CLI::LOG_ERROR);
-        else
-            trigger_error($msg, E_USER_WARNING);
     }
 
     private static function useSSL() : bool

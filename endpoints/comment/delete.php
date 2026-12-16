@@ -19,7 +19,7 @@ class CommentDeleteResponse extends TextResponse
     {
         if (!$this->assertPOST('id'))
         {
-            trigger_error('CommentDeleteResponse - malformed request received', E_USER_WARNING);
+            Log::info('malformed request received');
             return;
         }
 
@@ -43,7 +43,7 @@ class CommentDeleteResponse extends TextResponse
             return;
         }
 
-        trigger_error('CommentDeleteResponse - user #'.User::$id.' could not flag comment(s) #'.implode(', ', $this->_post['id']).' as deleted', E_USER_WARNING);
+        Log::error('user #'.User::$id.' could not flag comment(s)', $this->_post['id'], 'as deleted');
     }
 }
 

@@ -110,7 +110,7 @@ class AccountSigninResponse extends TemplateResponse
     {
         if (!User::$ip)
         {
-            trigger_error('AccountSigninResponse::onAuthSuccess() - tried to login user without ip set', E_USER_WARNING);
+            Log::warn('tried to login user without ip set');
             return Lang::main('intError');
         }
 
@@ -123,7 +123,7 @@ class AccountSigninResponse extends TemplateResponse
 
         if (!is_int($ok))                                   // num updated fields or null on fail
         {
-            trigger_error('AccountSigninResponse::onAuthSuccess() - failed to update account status', E_USER_WARNING);
+            Log::error('failed to update account status');
             return Lang::main('intError');
         }
 

@@ -42,21 +42,22 @@ class SpellList extends DBTypeList
         SPELL_AURA_MOD_DAMAGE_FROM_CASTER, SPELL_AURA_ADD_TARGET_TRIGGER,               SPELL_AURA_IGNORE_COMBAT_RESULT,     /* SPELL_AURA_DUMMY ? */
     );
 
-    public const array SPELLMOD_MSEC            = array( // a flat modifier of these is a number of milliseconds
+    public const array SPELLMOD_MSEC            = array(    // a flat modifier of these is a number of milliseconds
         SPELLMOD_DURATION,                  SPELLMOD_CASTING_TIME,                          SPELLMOD_COOLDOWN,                              SPELLMOD_ACTIVATION_TIME,
         SPELLMOD_GLOBAL_COOLDOWN
     );
-    public const array SPELLMOD_PCT_POINTS      = array( // a flat modifier of these adds percentage points (crit / hit / proc / dispel resist chance, sp coefficient)
+    public const array SPELLMOD_PCT_POINTS      = array(    // a flat modifier of these adds percentage points (crit / hit / proc / dispel resist chance, sp coefficient)
         SPELLMOD_CRITICAL_CHANCE,           SPELLMOD_RESIST_MISS_CHANCE,                    SPELLMOD_CHANCE_OF_SUCCESS,                     SPELLMOD_RESIST_DISPEL_CHANCE,
         SPELLMOD_BONUS_MULTIPLIER
     );
-    public const array SPELLMOD_YARDS           = array( // a flat modifier of these is a distance
+    public const array SPELLMOD_YARDS           = array(    // a flat modifier of these is a distance
         SPELLMOD_RANGE,                     SPELLMOD_RADIUS
     );
-    public const array EFFECTS_SCALING_HEAL     = array( // as per Unit::SpellHealingBonusDone() calls in TC
+
+    public const array EFFECTS_SCALING_HEAL     = array(    // as per Unit::SpellHealingBonusDone() calls in TC
         SPELL_EFFECT_HEAL,                  SPELL_EFFECT_HEAL_PCT,                          SPELL_EFFECT_HEAL_MECHANICAL,                   SPELL_EFFECT_HEALTH_LEECH
     );
-    public const array EFFECTS_SCALING_DAMAGE   = array( // as per Unit::SpellDamageBonusDone() calls in TC
+    public const array EFFECTS_SCALING_DAMAGE   = array(    // as per Unit::SpellDamageBonusDone() calls in TC
         SPELL_EFFECT_SCHOOL_DAMAGE,         SPELL_EFFECT_HEALTH_LEECH,                      SPELL_EFFECT_POWER_BURN
     );
     public const array EFFECTS_LDC_SCALING      = array(
@@ -82,23 +83,22 @@ class SpellList extends DBTypeList
     public const array EFFECTS_MODEL_NPC        = array(
         SPELL_EFFECT_SUMMON,                SPELL_EFFECT_SUMMON_PET,                        SPELL_EFFECT_SUMMON_DEMON,                      SPELL_EFFECT_KILL_CREDIT,                       SPELL_EFFECT_KILL_CREDIT2
     );
-    public const array EFFECTS_DIRECT_SCALING   = array( // as per Unit::GetCastingTimeForBonus()
+    public const array EFFECTS_DIRECT_SCALING   = array(    // as per Unit::GetCastingTimeForBonus()
         SPELL_EFFECT_SCHOOL_DAMAGE,         SPELL_EFFECT_ENVIRONMENTAL_DAMAGE,              SPELL_EFFECT_POWER_DRAIN,                       SPELL_EFFECT_HEALTH_LEECH,                      SPELL_EFFECT_POWER_BURN,
         SPELL_EFFECT_HEAL
     );
     public const array EFFECTS_ENCHANTMENT      = array(
         SPELL_EFFECT_ENCHANT_ITEM,          SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY,            SPELL_EFFECT_ENCHANT_HELD_ITEM,                 SPELL_EFFECT_ENCHANT_ITEM_PRISMATIC
     );
-
     public const array EFFECTS_APPLY_AURA       = array(
         SPELL_EFFECT_APPLY_AURA,            SPELL_EFFECT_PERSISTENT_AREA_AURA,              SPELL_EFFECT_APPLY_AREA_AURA_PARTY,             SPELL_EFFECT_APPLY_AREA_AURA_RAID,
         SPELL_EFFECT_APPLY_AREA_AURA_PET,   SPELL_EFFECT_APPLY_AREA_AURA_FRIEND,            SPELL_EFFECT_APPLY_AREA_AURA_ENEMY,             SPELL_EFFECT_APPLY_AREA_AURA_OWNER
     );
 
-    public const array AURAS_SCALING_HEAL       = array( // as per Unit::SpellHealingBonusDone() calls in TC (SPELL_AURA_SCHOOL_ABSORB + SPELL_AURA_MANA_SHIELD priest/mage cases are scripted)
+    public const array AURAS_SCALING_HEAL       = array(    // as per Unit::SpellHealingBonusDone() calls in TC (SPELL_AURA_SCHOOL_ABSORB + SPELL_AURA_MANA_SHIELD priest/mage cases are scripted)
         SPELL_AURA_PERIODIC_HEAL,           SPELL_AURA_PERIODIC_LEECH,                      SPELL_AURA_OBS_MOD_HEALTH
     );
-    public const array AURAS_SCALING_DAMAGE     = array( // as per Unit::SpellDamageBonusDone() calls in TC
+    public const array AURAS_SCALING_DAMAGE     = array(    // as per Unit::SpellDamageBonusDone() calls in TC
         SPELL_AURA_PERIODIC_DAMAGE,         SPELL_AURA_PERIODIC_LEECH,                      SPELL_AURA_DAMAGE_SHIELD,                       SPELL_AURA_PROC_TRIGGER_DAMAGE
     );
     public const array AURAS_LDC_SCALING      = array(
@@ -116,8 +116,13 @@ class SpellList extends DBTypeList
         SPELL_AURA_TRANSFORM,               SPELL_AURA_MOUNTED,                             SPELL_AURA_CHANGE_MODEL_FOR_ALL_HUMANOIDS,      SPELL_AURA_X_RAY,
         SPELL_AURA_MOD_FAKE_INEBRIATE
     );
-    public const array AURAS_PERIODIC_SCALING   = array( // as per Unit::GetCastingTimeForBonus()
+    public const array AURAS_PERIODIC_SCALING   = array(    // as per Unit::GetCastingTimeForBonus()
         SPELL_AURA_PERIODIC_DAMAGE,         SPELL_AURA_PERIODIC_HEAL,                       SPELL_AURA_PERIODIC_LEECH
+    );
+    public const array AURAS_CAN_PROC           = array(    // as per AuraEffect::HandleProc()
+        SPELL_AURA_MOD_CONFUSE,             SPELL_AURA_MOD_FEAR,                            SPELL_AURA_MOD_STUN,                            SPELL_AURA_MOD_ROOT,                            SPELL_AURA_TRANSFORM,
+        SPELL_AURA_DUMMY,                   SPELL_AURA_PROC_TRIGGER_SPELL,                  SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE,       SPELL_AURA_PROC_TRIGGER_DAMAGE,                 SPELL_AURA_RAID_PROC_FROM_CHARGE,
+        SPELL_AURA_RAID_PROC_FROM_CHARGE_WITH_VALUE
     );
 
     private array $spellVars   = [];
@@ -828,8 +833,13 @@ class SpellList extends DBTypeList
             $maxBase += (int)(($level - $baseLvl) * $rppl);
             $maxBase *= $nTicks;
 
-            $modMin = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(floor($min)).':'.floor($rppl * 100 * $nTicks).'-->';
-            $modMax = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(ceil($max)).':'.floor($rppl * 100 * $nTicks).'-->';
+            // since the number in the tooltip is always(?) positive, depending on the sign of the base amount, the rppl may need to be inverted
+            $pplTotal = floor($rppl * 100 * $nTicks);
+            if ($pplTotal < 0 && $min < 0)
+                $pplTotal *= -1;
+
+            $modMin = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(floor($min)).':'.$pplTotal.'-->';
+            $modMax = '<!--ppl'.$baseLvl.':'.($maxLvl ?: $level).':'.abs(ceil($max)).':'.$pplTotal.'-->';
 
             $scaling = self::TOOLTIP_SCALING_RPPL;
         }
@@ -875,6 +885,16 @@ class SpellList extends DBTypeList
             if (in_array($this->curTpl['effect'.$i.'Id'], SpellList::EFFECTS_TRIGGER) || in_array($this->curTpl['effect'.$i.'AuraId'], SpellList::AURAS_TRIGGER))
                 if ($this->curTpl['effect'.$i.'AuraId'] == SPELL_AURA_DUMMY || $this->curTpl['effect'.$i.'TriggerSpell'] > 0 || ($this->curTpl['effect'.$i.'Id'] == SPELL_EFFECT_TITAN_GRIP && $this->curTpl['effect'.$i.'MiscValue'] > 0))
                     $idx[] = $i;
+
+        return $idx;
+    }
+
+    public function canProc() : array
+    {
+        $idx = [];
+        for ($i = 1; $i < 4; $i++)
+            if (in_array($this->curTpl['effect'.$i.'AuraId'], SpellList::AURAS_CAN_PROC))
+                $idx[] = $i;
 
         return $idx;
     }
@@ -1831,7 +1851,7 @@ class SpellList extends DBTypeList
             // this should be 0 if all went well
             if ($condBrktCnt > 0)
             {
-                trigger_error('SpellList::handleConditions() - string contains unbalanced condition', E_USER_WARNING);
+                Log::info('string contains unbalanced condition');
                 $condParts[3] = $condParts[3] ?? '';
             }
 
@@ -2543,7 +2563,6 @@ class SpellListFilter extends Filter
             SPELL_ATTR0_REQ_AMMO                      =>  48,
             SPELL_ATTR0_ON_NEXT_SWING                 =>  49,
             SPELL_ATTR0_PASSIVE                       =>  50,
-            SPELL_ATTR0_HIDDEN_CLIENTSIDE             =>  51,
             SPELL_ATTR0_HIDE_IN_COMBAT_LOG            =>  84,
             SPELL_ATTR0_ON_NEXT_SWING_2               =>  52,
             SPELL_ATTR0_DAYTIME_ONLY                  =>  53,
@@ -2709,7 +2728,7 @@ class SpellListFilter extends Filter
         48  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_REQ_AMMO                                                    ], // reqrangedweapon [yn]
         49  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_ON_NEXT_SWING                                               ], // onnextswingplayers [yn]
         50  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_PASSIVE                                                     ], // passivespell [yn]
-        51  => [parent::CR_FLAG,      'attributes1',      SPELL_ATTR1_DONT_DISPLAY_IN_AURA_BAR                                    ], // hiddenaura [yn]
+        51  => [parent::CR_CALLBACK,  'cbHiddenAura'                                                                              ], // hiddenaura [yn]
         52  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_ON_NEXT_SWING_2                                             ], // onnextswingnpcs [yn]
         53  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_DAYTIME_ONLY                                                ], // daytimeonly [yn]
         54  => [parent::CR_FLAG,      'attributes0',      SPELL_ATTR0_NIGHT_ONLY                                                  ], // nighttimeonly [yn]
@@ -3027,6 +3046,17 @@ class SpellListFilter extends Filter
                         ['attributes4', SPELL_ATTR4_NOT_USABLE_IN_ARENA, '&'],
                         [DB::AND, ['recoveryTime', 10 * MINUTE * 1000, '>'], [['attributes4', SPELL_ATTR4_USABLE_IN_ARENA, '&'], 0]]
                     ];
+    }
+
+    protected function cbHiddenAura(int $cr, int $crs, string $crv) : ?array
+    {
+        if (!$this->int2Bool($crs))
+            return null;
+
+        if ($crs)
+            return [DB::OR, ['attributes0', SPELL_ATTR0_HIDDEN_CLIENTSIDE, '&'], ['attributes1', SPELL_ATTR1_DONT_DISPLAY_IN_AURA_BAR, '&']];
+        else
+            return [DB::AND, [['attributes0', SPELL_ATTR0_HIDDEN_CLIENTSIDE, '&'], 0], [['attributes1', SPELL_ATTR1_DONT_DISPLAY_IN_AURA_BAR, '&'], 0]];
     }
 
     protected function cbBandageSpell(int $cr, int $crs, string $crv) : ?array

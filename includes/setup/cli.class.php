@@ -6,7 +6,7 @@ if (!defined('AOWOW_REVISION'))
     die('illegal access');
 
 
-abstract class CLI
+final class CLI
 {
     private const int CHR_BELL      = 7;
     private const int CHR_BACK      = 8;
@@ -16,18 +16,20 @@ abstract class CLI
     private const int CHR_ESC       = 27;
     private const int CHR_BACKSPACE = 127;
 
-    public const int LOG_NONE  = -1;
-    public const int LOG_BLANK =  0;
-    public const int LOG_ERROR =  LOG_LEVEL_ERROR;
-    public const int LOG_WARN  =  LOG_LEVEL_WARN;
-    public const int LOG_INFO  =  LOG_LEVEL_INFO;
-    public const int LOG_OK    =  4;
-
     /** @var resource|null */
-    private static       $logHandle     = null;
     private static ?bool $hasReadline   = null;
-
     private static  bool $overwriteLast = false;
+    private static  bool $canEsc        = false;
+
+    public static function init() : void
+    {
+        // prevent default output if able
+        if (self::$hasReadline ??= function_exists('readline_callback_handler_install'))
+            readline_callback_handler_install('', function() { });
+
+        // WIN10 and later usually support ANSI escape sequences
+        self::$canEsc = CLI && (!OS_WIN || (function_exists('sapi_windows_vt100_support') && sapi_windows_vt100_support(STDOUT)));
+    }
 
     /********************/
     /* formatted output */
@@ -68,84 +70,58 @@ abstract class CLI
             }
 
             if ($i || $headless)
-                self::write(' '.implode(' ' . self::tblDelim(' ') . ' ', $row), self::LOG_NONE, $timestamp);
+                self::write(' '.implode(' ' . self::tblDelim(' ') . ' ', $row), Log::LEVEL_ALWAYS, $timestamp);
             else
-                self::write(self::tblHead(' '.implode('   ', $row)), self::LOG_NONE, $timestamp);
+                self::write(self::tblHead(' '.implode('   ', $row)), Log::LEVEL_ALWAYS, $timestamp);
         }
 
         if (!$headless)
-            self::write(self::tblHead(str_pad('', array_sum($pads) + count($pads) * 3 - 2)), self::LOG_NONE, $timestamp);
+            self::write(self::tblHead(str_pad('', array_sum($pads) + count($pads) * 3 - 2)), Log::LEVEL_ALWAYS, $timestamp);
 
         self::write();
     }
 
-
-    /***********/
-    /* logging */
-    /***********/
-
-    public static function initLogFile(string $file = '') : void
-    {
-        if (!$file)
-            return;
-
-        $file = self::nicePath($file);
-        if (!file_exists($file))
-            self::$logHandle = fopen($file, 'w');
-        else
-        {
-            $logFileParts = pathinfo($file);
-
-            $i = 1;
-            while (file_exists($logFileParts['dirname'].'/'.$logFileParts['filename'].$i.(isset($logFileParts['extension']) ? '.'.$logFileParts['extension'] : '')))
-                $i++;
-
-            $file = $logFileParts['dirname'].'/'.$logFileParts['filename'].$i.(isset($logFileParts['extension']) ? '.'.$logFileParts['extension'] : '');
-            self::$logHandle = fopen($file, 'w');
-        }
-    }
-
     private static function tblHead(string $str) : string
     {
-        return CLI_HAS_E ? "\e[1;48;5;236m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[1;48;5;236m".$str."\e[0m" : $str;
     }
 
     private static function tblDelim(string $str) : string
     {
-        return CLI_HAS_E ? "\e[48;5;236m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[48;5;236m".$str."\e[0m" : $str;
     }
 
     public static function grey(string $str) : string
     {
-        return CLI_HAS_E ? "\e[90m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[90m".$str."\e[0m" : $str;
     }
 
     public static function red(string $str) : string
     {
-        return CLI_HAS_E ? "\e[31m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[31m".$str."\e[0m" : $str;
     }
 
     public static function green(string $str) : string
     {
-        return CLI_HAS_E ? "\e[32m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[32m".$str."\e[0m" : $str;
     }
 
     public static function yellow(string $str) : string
     {
-        return CLI_HAS_E ? "\e[33m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[33m".$str."\e[0m" : $str;
     }
 
     public static function blue(string $str) : string
     {
-        return CLI_HAS_E ? "\e[36m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[36m".$str."\e[0m" : $str;
     }
 
     public static function bold(string $str) : string
     {
-        return CLI_HAS_E ? "\e[1m".$str."\e[0m" : $str;
+        return self::$canEsc ? "\e[1m".$str."\e[0m" : $str;
     }
 
-    public static function write(string $txt = '', int $lvl = self::LOG_BLANK, bool $timestamp = true, bool $tmpRow = false) : void
+    public static function write(string $txt = '', int $lvl = Log::LEVEL_ALWAYS, bool $timestamp = true, bool $tmpRow = false, bool $noLog = false) : void
     {
         $msg = '';
         if ($txt)
@@ -155,26 +131,24 @@ abstract class CLI
 
             $msg .= match ($lvl)
             {
-                self::LOG_ERROR => '['.self::red('ERR').']   ',    // red      critical error
-                self::LOG_WARN  => '['.self::yellow('WARN').']  ', // yellow   notice
-                self::LOG_OK    => '['.self::green('OK').']    ',  // green    success
-                self::LOG_INFO  => '['.self::blue('INFO').']  ',   // blue     info
-                default         => '        '
+                Log::LEVEL_ERROR => '['.self::red('ERR').']   ',    // red      critical error
+                Log::LEVEL_WARN  => '['.self::yellow('WARN').']  ', // yellow   notice
+                Log::LEVEL_OK    => '['.self::green('OK').']    ',  // green    success
+                Log::LEVEL_INFO  => '['.self::blue('INFO').']  ',   // blue     info
+                default   => '        '
             };
 
             $msg .= $txt;
         }
 
         // https://shiroyasha.svbtle.com/escape-sequences-a-quick-guide-1#movement_1
-        $msg = (self::$overwriteLast && CLI_HAS_E ? "\e[1G\e[0K" : "\n") . $msg;
+        $msg = (self::$overwriteLast && self::$canEsc ? "\e[1G\e[0K" : "\n") . $msg;
         self::$overwriteLast = $tmpRow;
 
-        fwrite($lvl == self::LOG_ERROR ? STDERR : STDOUT, $msg);
+        fwrite($lvl == Log::LEVEL_ERROR ? STDERR : STDOUT, $msg);
 
-        if (self::$logHandle)                               // remove control sequences from log
-            fwrite(self::$logHandle, self::purgeEscapes($msg));
-
-        flush();
+        if ($txt && !$tmpRow && !$noLog)                    // don't write empty rows or temp rows
+            Log::toFile(self::purgeEscapes($msg), $lvl);
     }
 
     private static function purgeEscapes(string $msg) : string
@@ -236,14 +210,6 @@ abstract class CLI
 
     public static function read(array $fields, ?array &$userInput = []) : bool
     {
-        // first time set
-        if (self::$hasReadline === null)
-            self::$hasReadline = function_exists('readline_callback_handler_install');
-
-        // prevent default output if able
-        if (self::$hasReadline)
-            readline_callback_handler_install('', function() { });
-
         if (!STDIN)
             return false;
 

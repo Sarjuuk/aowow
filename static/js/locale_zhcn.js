@@ -1787,6 +1787,13 @@ var g_quest_types = {
     89: '团队（25）'
 };
 
+var g_quest_indicators = {
+    1: '分类',
+    2: '开始',
+    3: '结束',
+    4: '目标'
+};
+
 var g_sides = {
     1: '联盟',
     2: '部落',
@@ -2859,6 +2866,7 @@ var LANG = {
 
     lvzone_xman: "$1-玩家",
     lvzone_xvx:  "$1v$2",
+    lvzone_partof: "所属区域", // aowow - custom
 
     lvpet_exotic: "异域的",
 

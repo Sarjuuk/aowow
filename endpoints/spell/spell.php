@@ -34,6 +34,8 @@ class SpellBaseResponse extends TemplateResponse implements ICache
     public  string $school     = '';
     public ?string $dispel     = null;
     public ?string $mechanic   = null;
+    public ?int    $auraProc   = null;
+    public ?int    $maxTargets = null;
     public  string $stances    = '';
     public  string $cooldown   = '';
     public  string $duration   = '';
@@ -208,13 +210,20 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         $this->createAttributesList();      // Spell Attributes listing and SpellFilter links
         $this->createSpellSchool();         // Schools cell and filter link
 
+        if ($_ = $this->subject->getField('dispelType'))
+            $this->dispel = Lang::game('dt', $_);
+        if ($_ = $this->subject->getField('mechanic'))
+            $this->mechanic = Lang::game('me', $_);
+        if (($_ = $this->subject->getField('maxAffectedTargets')) > 1)
+            $this->maxTargets = $_;
+        if (($_ = $this->subject->getField('procChance')) > 0 && $this->subject->canProc())
+            $this->auraProc = min(100, $_);
+
         $this->powerCost = $this->subject->createPowerCostForCurrent();
         $this->castTime  = $this->subject->createCastTimeForCurrent(false);
         $this->level     = $this->subject->getField('spellLevel');
         $this->rangeName = $this->subject->getField('rangeText', true);
         $this->gcd       = DateTime::formatTimeElapsedFloat($this->subject->getField('startRecoveryTime'));
-        $this->dispel    = $this->subject->getField('dispelType') ? Lang::game('dt', $this->subject->getField('dispelType')) : null;
-        $this->mechanic  = $this->subject->getField('mechanic') ? Lang::game('me', $this->subject->getField('mechanic')) : null;
         $this->tooltip   = array(
             $this->subject->getField('iconString'),
             $this->getIconNo(),
@@ -249,27 +258,35 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         if (($_ = $this->subject->getField('duration')) && $_ > 0)
             $this->duration = '<a href="?spells&filter=cr=201;crs=3;crv='.($_ / 1000).'">'.DateTime::formatTimeElapsedFloat($_).'</a>';
 
-        $auraState = array(
-            $this->subject->getField('casterAuraSpell'),
-            $this->subject->getField('casterAuraSpellNot'),
-            $this->subject->getField('targetAuraSpell'),
-            $this->subject->getField('targetAuraSpellNot')
+        $auraSpell = array(
+           1 => $this->subject->getField('casterAuraSpell'),
+          -1 => $this->subject->getField('casterAuraSpellNot'),
+           2 => $this->subject->getField('targetAuraSpell'),
+          -2 => $this->subject->getField('targetAuraSpellNot')
         );
-        if ($_ = array_filter($auraState))
+        if ($_ = array_filter($auraSpell))
         {
             $stateData = DB::Aowow()->selectAssoc('SELECT s.id AS ARRAY_KEY, IFNULL(i.`name`, %s) AS "icon", s.name_loc0, s.name_loc2, s.name_loc3, s.name_loc4, s.name_loc6, s.name_loc8 FROM ::spell s LEFT JOIN ::icons i ON s.iconId = i.id WHERE s.id IN %in', DEFAULT_ICON, $_);
 
             foreach ($_ as $idx => $spellId)
             {
                 if (empty($stateData[$spellId]))
-                    trigger_error('Spell #'.$this->typeId.' has nonexistent spell #'.$spellId.' as aura state'.($idx % 2 ? ' not' : ''), E_USER_WARNING);
-                else if ($idx < 2)
-                    $this->casterAura[$idx % 2] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
+                    Log::info('Spell #'.$this->typeId.' has nonexistent spell #'.$spellId.' as aura spell'.($idx < 0 ? ' not' : ''));
+                else if ($idx % 2)
+                    $this->casterAura[$idx] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
                 else
-                    $this->targetAura[$idx % 2] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
+                    $this->targetAura[$idx] = [$spellId, $stateData[$spellId]['icon'], Util::localizedString($stateData[$spellId], 'name')];
             }
         }
 
+        if ($_ = $this->subject->getField('casterAuraState'))
+            $this->casterAura[3]  = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Req. State:' . $_)];
+        if ($_ = $this->subject->getField('casterAuraStateNot'))
+            $this->casterAura[-3] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
+        if ($_ = $this->subject->getField('targetAuraState'))
+            $this->targetAura[4]  = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Req. State:' . $_)];
+        if ($_ = $this->subject->getField('targetAuraStateNot'))
+            $this->targetAura[-4] = [null, null, $this->fmtStaffTip(Lang::spell('auraStates', $_), 'Not State:' . $_)];
 
         /**************/
         /* Extra Tabs */
@@ -2047,16 +2064,8 @@ class SpellBaseResponse extends TemplateResponse implements ICache
     private function createEffects() : void
     {
         // proc data .. maybe use more information..?
-        $procData = array(
-            'chance'   => $this->subject->getField('procChance'),
-            'cooldown' => 0
-        );
-
-        if ($sp = DB::World()->selectRow('SELECT IF(`ProcsPerMinute` > 0, -`ProcsPerMinute`, `Chance`) AS "chance", `Cooldown` AS "cooldown" FROM `spell_proc` WHERE ABS(`SpellId`) = %i', $this->firstRank))
-        {
-            $procData['chance']   = $sp['chance']   ?: $procData['chance'];
-            $procData['cooldown'] = $sp['cooldown'] ?: $procData['cooldown'];
-        }
+        if (!($procData = DB::World()->selectRow('SELECT IF(`ProcsPerMinute` > 0, -`ProcsPerMinute`, `Chance`) AS "chance", `Cooldown` AS "cooldown" FROM `spell_proc` WHERE ABS(`SpellId`) = %i', $this->firstRank)))
+            $procData['chance'] = $procData['cooldown'] = 0;
 
         $effects  = [];
         $spellIdx = array_unique(array_merge($this->subject->canTriggerSpell(), $this->subject->canTeachSpell()));

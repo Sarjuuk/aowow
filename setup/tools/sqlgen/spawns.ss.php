@@ -156,18 +156,18 @@ CLISetup::registerSetup("sql", new class extends SetupScript
 
                 $sum++;
                 if ($time->update())
-                    CLI::write(' * '.($i + 1).'/'.$nSteps.': '. CLI::bold($comment).' - '.sprintf('%'.$queryTotalLen.'d / %d (%4.1f%%)', $sum,  $queryTotal, round(100 * $sum / $queryTotal, 1)), CLI::LOG_BLANK, true, true);
+                    CLI::write(' * '.($i + 1).'/'.$nSteps.': '. CLI::bold($comment).' - '.sprintf('%'.$queryTotalLen.'d / %d (%4.1f%%)', $sum,  $queryTotal, round(100 * $sum / $queryTotal, 1)), Log::LEVEL_ALWAYS, true, true);
 
                 if (!$transformedPoints = $this->transformPoint($spawn, $type, $stepFlags, $notice))
                 {
-                    CLI::write('[points] '.str_pad(isset($spawn['point']) ? '['.($spawn['pathId']).'; '.$spawn['point'].'] ' : '['.$guid.'] ', 15).'could not be matched to displayable area [M:'.$spawn['mapId'].'; A:'.($spawn['areaId'] ?? '_').'; X:'.$spawn['mapY'].'; Y:'.$spawn['mapX'].']', CLI::LOG_WARN);
+                    CLI::write('[points] '.str_pad(isset($spawn['point']) ? '['.($spawn['pathId']).'; '.$spawn['point'].'] ' : '['.$guid.'] ', 15).'could not be matched to displayable area [M:'.$spawn['mapId'].'; A:'.($spawn['areaId'] ?? '_').'; X:'.$spawn['mapY'].'; Y:'.$spawn['mapX'].']', Log::LEVEL_WARN);
                     $time->reset();
                     continue;
                 }
 
                 if ($notice && $lastOverride != $guid)
                 {
-                    CLI::write($notice, CLI::LOG_INFO);
+                    CLI::write($notice, Log::LEVEL_INFO);
                     $time->reset();
                     $lastOverride = $guid;                  // don't spam this for waypoints
                 }
@@ -247,10 +247,10 @@ CLISetup::registerSetup("sql", new class extends SetupScript
                     }
                 }
                 if ($matches)
-                    CLI::write(' * assigned '.$matches.' accessories on '.++$n.'. pass on vehicle accessories', CLI::LOG_BLANK, true, true);
+                    CLI::write(' * assigned '.$matches.' accessories on '.++$n.'. pass on vehicle accessories', Log::LEVEL_ALWAYS, true, true);
             }
             if ($accessories)
-                CLI::write('[spawns] - '.count($accessories).' accessories could not be fitted onto a spawned vehicle.', CLI::LOG_WARN);
+                CLI::write('[spawns] - '.count($accessories).' accessories could not be fitted onto a spawned vehicle.', Log::LEVEL_WARN);
         }
 
 
@@ -270,7 +270,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
     {
         // todo? - spawns from spell with SPELL_EFFECT_SUMMON (28) and spellFocusId > 0, if only one location and not a trigger creature?
 
-        CLI::write(' * (1/4) base creature spawns', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (1/4) base creature spawns', Log::LEVEL_ALWAYS, true, true);
 
         $base = DB::World()->selectAssoc(
            'SELECT    c.`guid`, c.`id` AS "typeId", 0 AS "flags", c.`zoneId` AS "areaId", c.`map` AS "mapId", c.`position_x` AS "mapX", c.`position_y` AS "mapY", c.`spawntimesecs` AS "respawn", c.`spawnMask`, c.`phaseMask`, IFNULL(ca.`path_id`, IFNULL(cta.`path_id`, 0)) AS "pathId", NULLIF(`ScriptName`, "") AS "ScriptName", NULLIF(`StringId`, "") AS "StringId"
@@ -279,7 +279,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             LEFT JOIN creature_template_addon cta ON cta.entry = c.id'
         );
 
-        CLI::write(' * (2/4) creatures spawned directly through SAI', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (2/4) creatures spawned directly through SAI', Log::LEVEL_ALWAYS, true, true);
 
         $smartS = DB::World()->selectAssoc(
            'SELECT    s.`action_param1` AS "typeId", %i AS "flags", x.`zoneId` AS "areaId", IF(s.`source_type` = %i, -s.`entryOrGUID`, x.`map`) AS "mapId", s.`target_x` AS "mapX",  s.`target_y` AS "mapY", -s.`action_param3` / 1000 AS "respawn", 0 AS "pathId", 0 AS "spawnMask", 0 AS "phaseMask", NULL AS "ScriptName", NULL AS "StringId"
@@ -292,7 +292,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             SmartAI::SRC_TYPE_ACTIONLIST, SmartAction::ACTION_SUMMON_CREATURE, SmartTarget::TARGET_POSITION
         );
 
-        CLI::write(' * (3/4) creatures spawned indirectly through SAI TALs', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (3/4) creatures spawned indirectly through SAI TALs', Log::LEVEL_ALWAYS, true, true);
 
         $smartS = array_merge($smartS, DB::World()->selectAssoc(
            'SELECT    tal.`action_param1` AS "typeId", %i AS "flags", x.`zoneId` AS "areaId", IF(s.`source_type` = %i, -s.`entryOrGUID`, x.`map`) AS "mapId", tal.`target_x` AS "mapX", tal.`target_y` AS "mapY", -tal.`action_param3` / 1000 AS "respawn", 0 AS "pathId", 0 AS "spawnMask", 0 AS "phaseMask", NULL AS "ScriptName", NULL AS "StringId"
@@ -310,7 +310,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             SmartAI::SRC_TYPE_ACTIONLIST, SmartAction::ACTION_SUMMON_CREATURE, SmartTarget::TARGET_POSITION
         ));
 
-        CLI::write(' * (4/4) creatures spawned from summon groups', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (4/4) creatures spawned from summon groups', Log::LEVEL_ALWAYS, true, true);
 
         $sGroups = DB::World()->selectAssoc(
            'SELECT    csg.`entry` AS "typeId", %i AS "flags", x.`zoneId` AS "areaId", IF(csg.`summonerType` = 2, csg.`summonerId`, x.`map`) AS "mapId", csg.`position_x` AS "mapX", csg.`position_y` AS "mapY", IF(csg.`summonType` IN (1, 2, 3, 4, 6), -csg.`summonTime` / 1000, 0) AS "respawn", 0 AS "pathId", 0 AS "spawnMask", 0 AS "phaseMask", NULL AS "ScriptName", NULL AS "StringId"
@@ -344,14 +344,14 @@ CLISetup::registerSetup("sql", new class extends SetupScript
     {
         // todo? - spawns from spell with SPELL_EFFECT_SUMMON_OBJECT_WILD (76) and spellFocusId > 0, if only one location
 
-        CLI::write(' * (1/4) base gameobject spawns', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (1/4) base gameobject spawns', Log::LEVEL_ALWAYS, true, true);
 
         $base = DB::World()->selectAssoc(
            'SELECT `guid`, `id` AS "typeId", 0 AS "flags", `zoneId` AS "areaId", `map` AS "mapId", `position_x` AS "mapX", `position_y` AS "mapY", `spawntimesecs` AS "respawn", `spawnMask`, `phaseMask`, 0 AS "pathId", NULLIF(`ScriptName`, "") AS "ScriptName", NULLIF(`StringId`, "") AS "StringId"
             FROM   gameobject'
         );
 
-        CLI::write(' * (2/4) mo transport spawns', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (2/4) mo transport spawns', Log::LEVEL_ALWAYS, true, true);
 
         // those are not spawned via gamoeobject table
         $transports = [];
@@ -362,7 +362,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             $transports[] = $tBase + $t + ['pathId' => $pathId];
         }
 
-        CLI::write(' * (3/4) gameobjects spawned directly through SAI', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (3/4) gameobjects spawned directly through SAI', Log::LEVEL_ALWAYS, true, true);
 
         $smartS = DB::World()->selectAssoc(
            'SELECT    s.`action_param1` AS "typeId", %i AS "flags", x.`zoneId` AS "areaId", IF(s.`source_type` = %i, -s.`entryOrGUID`, x.`map`) AS "mapId", s.`target_x` AS "mapX",  s.`target_y` AS "mapY", -s.`action_param2` AS "respawn", 0 AS "spawnMask", 0 AS "phaseMask", 0 AS "pathId", NULL AS "ScriptName", NULL AS "StringId"
@@ -375,7 +375,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
             SmartAI::SRC_TYPE_ACTIONLIST, SmartAction::ACTION_SUMMON_GO, SmartTarget::TARGET_POSITION
         );
 
-        CLI::write(' * (4/4) gameobjects spawned indirectly through SAI TALs', CLI::LOG_BLANK, true, true);
+        CLI::write(' * (4/4) gameobjects spawned indirectly through SAI TALs', Log::LEVEL_ALWAYS, true, true);
 
         $smartS = array_merge($smartS, DB::World()->selectAssoc(
            'SELECT    tal.`action_param1` AS "typeId", %i AS "flags", x.`zoneId` AS "areaId", IF(s.`source_type` = %i, -s.`entryOrGUID`, x.`map`) AS "mapId", tal.`target_x` AS "mapX", tal.`target_y` AS "mapY", -tal.`action_param2` AS "respawn", 0 AS "spawnMask", 0 AS "phaseMask", 0 AS "pathId", NULL AS "ScriptName", NULL AS "StringId"

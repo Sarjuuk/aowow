@@ -1829,6 +1829,8 @@ $lang = array(
         '_seeMore'      => "Más información",
         '_rankRange'    => "Rango:&nbsp;%d&nbsp;-&nbsp;%d",
         '_showXmore'    => "Mostrar %d más",
+        '_auraProc'     => "Posibilidades de activación de aura",
+        '_maxTargets'   => "Objetivos máximo",              // %d - Por defecto
         'chanceToBlock' => "Probabilidad de bloquear: %.2f%%",
         'chanceToCrit'  => "Probabilidad de dar un golpe crítico: %.2f%%",
         'chanceToDodge' => "Probabilidad de esquivar: %.2f%%",
@@ -2001,12 +2003,17 @@ $lang = array(
         'summonControl' => ["Sin control", "Guardián", "Mascota", "Embelesado", "Vehículo poseído", "Vehículo sin control"],
         'summonSlot'    => ["Mascota", "Tótem de Fuego", "Tótem de Tierra", "Tótem de Agua", "Tótem de Aire", "Mascota mansa", "Misión"],
         'unkEffect'     => 'Efecto desconocido (%1$d)',
-        // AuraStateType, as checked by SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE; labels are English in all locales
         'auraStates'    => array(
-             1 => "Dodged, parried or blocked",     2 => "Health below 20%",               3 => "Berserking",                     4 => "Frozen",
-             5 => "Judgement",                      7 => "Hunter parry",                  10 => "Victory Rush",                  12 => "Faerie Fire",
-            13 => "Health below 35%",              14 => "Immolate (Conflagrate)",        15 => "Rejuvenation / Regrowth (Swiftmend)", 16 => "Deadly Poison",
-            17 => "Enraged",                       18 => "Bleeding",                      23 => "Health above 75%"
+             1 => "Esquivado, parado o bloqueado",                                               2 => "Salud inferior al 20 %",
+             3 => "Rabiar",                                                                      4 => "Congelado",
+             5 => "Sentencia",                                                                   7 => "Parado",
+             8 => "UNK-8",                                                                      10 => "Ataque de la victoria",
+            11 => "UNK-11",                                                                     12 => "Fuego feérico",
+            13 => "Salud inferior al 35 %",                                                     14 => "Inmolar (Conflagrar)",
+            15 => "Rejuvenecimiento / Recrecimiento (Alivio presto)",                           16 => "Veneno mortal",
+            17 => "Iracundo",                                                                   18 => "Sangrando",
+            19 => "Mecánica de jefe A",                                                         20 => "UNK-20",
+            22 => "Mecánica de jefe B",                                                         23 => "Salud superior al 75 %"
         ),
         'destructibleState' => ["Intacto", "Dañado", "Destruido", "En reconstrucción"], // GameObjectDestructibleState
         'effects'       => array(

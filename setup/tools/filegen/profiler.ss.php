@@ -310,7 +310,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 if (!$buff)
                 {
                     // this behaviour is intended, do not create an error
-                    CLI::write('[profiler] - file datasets/'.$loc->json().'/p-recipes-'.$file.' has no content => skipping', CLI::LOG_INFO);
+                    CLI::write('[profiler] - file datasets/'.$loc->json().'/p-recipes-'.$file.' has no content => skipping', Log::LEVEL_INFO);
                     continue;
                 }
 

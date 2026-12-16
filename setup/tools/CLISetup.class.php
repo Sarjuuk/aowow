@@ -61,7 +61,7 @@ class CLISetup
     {
         if (isset(self::$optDefs[$us::COMMAND]) || isset(self::$utilScriptRefs[$us::COMMAND]))
         {
-            CLI::write(' Utility function '.CLI::bold($us::COMMAND).' already defined.', CLI::LOG_ERROR);
+            CLI::write(' Utility function '.CLI::bold($us::COMMAND).' already defined.', Log::LEVEL_ERROR);
             return;
         }
         self::$optDefs[$us::COMMAND] = [$us->optGroup, $us->argvOpts, $us->argvFlags, $us::DESCRIPTION, $us::APPENDIX];
@@ -72,13 +72,13 @@ class CLISetup
     {
         if (isset(self::$optDefs[$invoker]) || isset(self::$utilScriptRefs[$invoker]))
         {
-            CLI::write(' Utility function '.CLI::bold($invoker).' not defined. Can\'t attach Subscript '.CLI::bold($ss->getName()).', invoker is missing. Skipping...', CLI::LOG_ERROR);
+            CLI::write(' Utility function '.CLI::bold($invoker).' not defined. Can\'t attach Subscript '.CLI::bold($ss->getName()).', invoker is missing. Skipping...', Log::LEVEL_ERROR);
             return;
         }
 
         if (array_find(self::$setupScriptRefs, fn($x) => $x[0] == $invoker && $x[1] == $ss->getName()))
         {
-            CLI::write(' Subscript function '.CLI::bold($ss->getName()).' already defined for invoker '.CLI::bold($invoker).'. Skipping...', CLI::LOG_ERROR);
+            CLI::write(' Subscript function '.CLI::bold($ss->getName()).' already defined for invoker '.CLI::bold($invoker).'. Skipping...', Log::LEVEL_ERROR);
             return;
         }
 
@@ -86,7 +86,7 @@ class CLISetup
         {
             if ($duplicates = array_intersect(array_keys($childArgs), array_keys(self::$optDefs)))
             {
-                CLI::write(' Subscript function '.CLI::bold($ss->getName()).'\'s child arguments --'.implode(', --', $duplicates).' are already defined. Skipping...', CLI::LOG_ERROR);
+                CLI::write(' Subscript function '.CLI::bold($ss->getName()).'\'s child arguments --'.implode(', --', $duplicates).' are already defined. Skipping...', Log::LEVEL_ERROR);
                 return;
             }
 
@@ -134,7 +134,7 @@ class CLISetup
 
         if (self::$tmpStore)
         {
-            CLI::write('Some SubScripts have unresolved dependencies and have not been loaded', CLI::LOG_ERROR);
+            CLI::write('Some SubScripts have unresolved dependencies and have not been loaded', Log::LEVEL_ERROR);
             CLI::write();
             $tbl = [['Name', '--sql dep.', '--build dep.']];
             foreach (self::$tmpStore as [, , $ssRef])
@@ -192,15 +192,15 @@ class CLISetup
         self::evalOpts();
 
         // optional logging
-        if (isset(self::$opts['log']))
-            CLI::initLogFile(trim(self::$opts['log']));
+        if ($log = trim(self::$opts['log'] ?? ''))
+            Log::openFile($log);
 
         // alternative data source (no quotes, use forward slash)
         if (isset(self::$opts['datasrc']))
             self::$srcDir = CLI::nicePath('', self::$opts['datasrc']);
 
         if (!self::setLocales())
-            CLI::write('No valid locale specified. Check your config or --locales parameter, if used', CLI::LOG_ERROR);
+            CLI::write('No valid locale specified. Check your config or --locales parameter, if used', Log::LEVEL_ERROR);
 
         // get site status
         if (DB::isConnected(DB_AOWOW))
@@ -242,7 +242,7 @@ class CLISetup
     }
 
     // called from Setup
-    public static function runInitial() : void
+    public static function runInitial(?int &$status) : void
     {
         global $argc, $argv;                                // todo .. find better way? argv, argc are effectivley already global
 
@@ -250,7 +250,6 @@ class CLISetup
         $cmd   = self::getOpt(1 << self::OPT_GRP_SETUP | 1 << self::OPT_GRP_UTIL)[0];
         $us    = &self::$utilScriptRefs[$cmd];
         $inOut = [null, null, null, null];
-        $allOk = true;
 
         $i = 0;
         if ($us::USE_CLI_ARGS)
@@ -267,9 +266,11 @@ class CLISetup
 
         if ($dbError = array_filter($us::REQUIRED_DB, fn($x) => !DB::isConnected($x)))
         {
-            CLI::write('Database on index '.implode(', ', $dbError).' not yet set up!', CLI::LOG_ERROR);
-            CLI::write('Please use '.CLI::bold('"php aowow --db"').' for setup', CLI::LOG_BLANK);
+            CLI::write('Database on index '.implode(', ', $dbError).' not yet set up!', Log::LEVEL_ERROR);
+            CLI::write('Please use '.CLI::bold('"php aowow --db"').' for setup', Log::LEVEL_ALWAYS);
             CLI::write();
+
+            $status = EXIT_ERR;
             return;
         }
 
@@ -279,34 +280,33 @@ class CLISetup
         if ($us::NOTE_START)
             CLI::write($us::NOTE_START);
 
-        if (!$us->run($inOut))
-            $allOk = false;
+        $status = $us->run($inOut) ? EXIT_OK : EXIT_ERR;
 
         $error = [];
-        if ($allOk && !$us->test($error))
+        if ($status == EXIT_OK && !$us->test($error))
         {
             if ($us::NOTE_ERROR)
-                CLI::write($us::NOTE_ERROR, CLI::LOG_ERROR);
+                CLI::write($us::NOTE_ERROR, Log::LEVEL_ERROR);
 
             foreach ($error as $e)
-                CLI::write($e, CLI::LOG_BLANK);
+                CLI::write($e, Log::LEVEL_ERROR);
 
             CLI::write();
-            $allOk = false;
+            $status = EXIT_ERROR;
         }
 
-        if ($allOk)
-            if ($ff = $us->followupFn)
-                if (array_filter($inOut))
-                    self::run($ff, $inOut);
+        if ($status == EXIT_OK && ($ff = $us->followupFn))
+            if (array_filter($inOut))
+                if (!self::run($ff, $inOut))
+                    $status = EXIT_ERR_MISC;
 
         self::siteLock($us::LOCK_SITE == self::LOCK_RESTORE ? self::LOCK_RESTORE : self::LOCK_OFF);
 
         // end
-        if ($us::NOTE_END_OK && $allOk)
-            CLI::write($us::NOTE_END_OK, CLI::LOG_OK);
-        else if($us::NOTE_END_FAIL && !$allOk)
-            CLI::write($us::NOTE_END_FAIL, CLI::LOG_ERROR);
+        if ($us::NOTE_END_OK && $status == EXIT_OK)
+            CLI::write($us::NOTE_END_OK, Log::LEVEL_OK);
+        else if($us::NOTE_END_FAIL && $status != EXIT_OK)
+            CLI::write($us::NOTE_END_FAIL, Log::LEVEL_ERROR);
     }
 
     // consecutive calls
@@ -319,8 +319,8 @@ class CLISetup
 
         if ($dbError = array_filter($us::REQUIRED_DB, fn($x) => !DB::isConnected($x)))
         {
-            CLI::write('Database on index '.implode(', ', $dbError).' not yet set up!', CLI::LOG_ERROR);
-            CLI::write('Please use '.CLI::bold('"php aowow --db"').' for setup', CLI::LOG_BLANK);
+            CLI::write('Database on index '.implode(', ', $dbError).' not yet set up!', Log::LEVEL_ERROR);
+            CLI::write('Please use '.CLI::bold('"php aowow --db"').' for setup', Log::LEVEL_ALWAYS);
             CLI::write();
             return false;
         }
@@ -341,9 +341,9 @@ class CLISetup
         $error = [];
         if ($us::NOTE_ERROR && $success && !$us->test($error))
         {
-            CLI::write($us::NOTE_ERROR, CLI::LOG_ERROR);
+            CLI::write($us::NOTE_ERROR, Log::LEVEL_ERROR);
             foreach ($error as $e)
-                CLI::write($e, CLI::LOG_BLANK);
+                CLI::write($e, Log::LEVEL_ALWAYS);
 
             CLI::write();
             return false;
@@ -478,7 +478,7 @@ class CLISetup
     */
     private static function buildFileList() : bool
     {
-        CLI::write('indexing game data from '.self::$srcDir.' for first time use...', CLI::LOG_INFO, true, true);
+        CLI::write('indexing game data from '.self::$srcDir.' for first time use...', Log::LEVEL_INFO, true, true);
 
         // normalise case for relative paths inside setup/ (not needed for absolute paths)
         if (!CLI::isAbsolutePath(self::$srcDir))
@@ -508,11 +508,11 @@ class CLISetup
                 self::$mpqFiles[mb_strtolower($_)] = $_;
             }
 
-            CLI::write('indexing game data from '.self::$srcDir.' for first time use... done!', CLI::LOG_INFO);
+            CLI::write('indexing game data from '.self::$srcDir.' for first time use... done!', Log::LEVEL_INFO);
         }
         catch (\UnexpectedValueException $e)
         {
-            CLI::write('- mpqData dir '.self::$srcDir.' does not exist', CLI::LOG_ERROR);
+            CLI::write('- mpqData dir '.self::$srcDir.' does not exist', Log::LEVEL_ERROR);
             return false;
         }
 
@@ -596,7 +596,7 @@ class CLISetup
 
     public static function loadGlobalStrings() : bool
     {
-        CLI::write('loading required GlobalStrings', CLI::LOG_INFO);
+        CLI::write('loading required GlobalStrings', Log::LEVEL_INFO);
 
         // try to load globalstrings for all selected locales
         foreach (self::$locales as $locId => $loc)
@@ -620,7 +620,7 @@ class CLISetup
 
         if ($missing = array_diff_key(self::$locales, self::$gsFiles))
         {
-            ClI::write('GlobalStrings.lua not found for locale '. Lang::concat($missing, callback: fn($x) => $x->name), CLI::LOG_WARN);
+            ClI::write('GlobalStrings.lua not found for locale '. Lang::concat($missing, callback: fn($x) => $x->name), Log::LEVEL_WARN);
             return false;
         }
 
@@ -647,7 +647,7 @@ class CLISetup
     {
         if (Util::writeFile($file, $content))
         {
-            CLI::write('created file '. CLI::bold($file), CLI::LOG_OK, true, true);
+            CLI::write('created file '. CLI::bold($file), Log::LEVEL_OK, true, true);
             return true;
         }
 
@@ -659,7 +659,7 @@ class CLISetup
         if (Util::writeDir($dir, $exist))
         {
             if (!$exist)
-                CLI::write('created dir '. CLI::bold($dir), CLI::LOG_OK, true, true);
+                CLI::write('created dir '. CLI::bold($dir), Log::LEVEL_OK, true, true);
             return true;
         }
 
@@ -670,7 +670,7 @@ class CLISetup
     {
         if (!DB::isConnected(DB_AOWOW))
         {
-            CLI::write('CLISetup::loadDBC() - not connected to DB. Cannot write results!', CLI::LOG_ERROR);
+            CLI::write('CLISetup::loadDBC() - not connected to DB. Cannot write results!', Log::LEVEL_ERROR);
             return false;
         }
 
@@ -678,19 +678,24 @@ class CLISetup
             return true;
 
         $dbc = new DBCReader($name, ['temporary' => self::getOpt('delete')]);
-        if ($dbc->error)
+        if ($dbc->error >= DBCReader::ERR_CRITICAL)
         {
-            CLI::write('CLISetup::loadDBC() - required DBC '.$name.'.dbc not found!', CLI::LOG_ERROR);
+            CLI::write('CLISetup::loadDBC() - required DBC '.$name.'.dbc not found!', Log::LEVEL_ERROR);
             return false;
         }
 
         if (!$dbc->readFile())
         {
-            CLI::write('CLISetup::loadDBC() - DBC '.$name.'.dbc could not be written to DB!', CLI::LOG_ERROR);
+            CLI::write('CLISetup::loadDBC() - DBC '.$name.'.dbc could not be written to DB!', Log::LEVEL_ERROR);
             return false;
         }
 
-        return true;
+        return match ($dbc->error)
+        {
+            DBCReader::ERR_WARNING  => CLI::read(['x' => ['['.CLI::bold('c').']ontinue anyway? ['.CLI::bold('a').']bort step?', true, true, '/c|a/i']], $uiCA) && ($uiCA['x'] ?? '') == 'c',
+            DBCReader::ERR_CRITICAL => false,
+            default                 => true
+        };
     }
 }
 

@@ -61,7 +61,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
     {
         if (!$this->checkSourceDirs())
         {
-            CLI::write('one or more source directories are missing:', CLI::LOG_ERROR);
+            CLI::write('one or more source directories are missing:', Log::LEVEL_ERROR);
             $this->success = false;
             return false;
         }
@@ -88,14 +88,14 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             if (!CLISetup::getOpt('force') && file_exists($file))
             {
-                CLI::write($this->status.' - file '.$file.' was already processed', CLI::LOG_BLANK, true, true);
+                CLI::write($this->status.' - file '.$file.' was already processed', Log::LEVEL_ALWAYS, true, true);
                 continue;
             }
 
             $im = $this->assembleImage($realPath.'/'.$name, $tileOrder, count($tileOrder[0]) * 256, count($tileOrder) * 256);
             if (!$im)
             {
-                CLI::write(' - could not assemble file '.$name, CLI::LOG_ERROR);
+                CLI::write(' - could not assemble file '.$name, Log::LEVEL_ERROR);
                 $this->success = false;
                 continue;
             }

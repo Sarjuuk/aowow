@@ -87,7 +87,7 @@ CLISetup::registerUtility(new class extends UtilityScript
             $startStep = ((int)$cliStartStep) - 1;
             if ($startStep < 0 || $startStep >= count($this->steps))
             {
-                CLI::write('Invalid step number. Use --step <1-'.count($this->steps).'>', CLI::LOG_ERROR);
+                CLI::write('Invalid step number. Use --step <1-'.count($this->steps).'>', Log::LEVEL_ERROR);
                 return false;
             }
 
@@ -95,10 +95,10 @@ CLISetup::registerUtility(new class extends UtilityScript
         }
         elseif (($startStep = $this->getSavedStartStep()) !== 0)
         {
-            CLI::write('[setup] found firstrun progression info. (Halted on subscript: '.($this->steps[$startStep][1] ?: $this->steps[$startStep][0]).')', CLI::LOG_INFO);
+            CLI::write('[setup] found firstrun progression info. (Halted on subscript: '.($this->steps[$startStep][1] ?: $this->steps[$startStep][0]).')', Log::LEVEL_INFO);
             if (!CLI::read(['x' => ['continue setup? (y/n)', true, true, '/y|n/i']], $uiN))
             {
-                CLI::write('Failed to read answer. Use --step in a non-interactive environment.', CLI::LOG_ERROR);
+                CLI::write('Failed to read answer. Use --step in a non-interactive environment.', Log::LEVEL_ERROR);
                 return false;
             }
 
@@ -201,7 +201,7 @@ CLISetup::registerUtility(new class extends UtilityScript
             fclose($h);
         }
         else
-            CLI::write(' * UtilScript::setup - Could not access step file', CLI::LOG_ERROR);
+            CLI::write(' * UtilScript::setup - Could not access step file', Log::LEVEL_ERROR);
     }
 });
 

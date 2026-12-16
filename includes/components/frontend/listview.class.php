@@ -118,11 +118,11 @@ class Listview implements \JsonSerializable
                 $this->$k = $v;
             }
             else
-                trigger_error(self::class.'::__construct - unrecognized option: ' . $k);
+                Log::warn('unrecognized option:', $k);
         }
 
         if ($addIn && !Template\PageTemplate::test('listviews/', $addIn.'.tpl'))
-            trigger_error('Nonexistent Listview addin requested: template/listviews/'.$addIn.'.tpl', E_USER_WARNING);
+            Log::warn('Nonexistent Listview addin requested: template/listviews/'.$addIn.'.tpl');
         else if ($addIn)
             $this->__addIn = 'template/listviews/'.$addIn.'.tpl';
     }

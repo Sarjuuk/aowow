@@ -2,7 +2,7 @@
 
 namespace Aowow\Template;
 
-use \Aowow\Util, \Aowow\Cfg, \Aowow\Lang, \Aowow\User;
+use \Aowow\Util, \Aowow\Cfg, \Aowow\Lang, \Aowow\User, \Aowow\Log;
 
 if (!defined('AOWOW_REVISION'))
     die('illegal access');
@@ -71,13 +71,13 @@ class PageTemplate
 
         if (!$str)
         {
-            trigger_error('PageTemplate::addScript - content empty', E_USER_WARNING);
+            Log::error('content empty');
             return false;
         }
 
         if (!$tpl)
         {
-            trigger_error('PageTemplate::addScript - unknown script type #'.$type, E_USER_WARNING);
+            Log::error('unknown script type #'.$type);
             return false;
         }
 
@@ -107,7 +107,7 @@ class PageTemplate
     {
         if (!self::test('template/pages/', $this->template))
         {
-            trigger_error('Error: nonexistent template requested: template/pages/'.$this->template.'.tpl.php', E_USER_WARNING);
+            Log::error('nonexistent template requested: template/pages/'.$this->template.'.tpl.php');
             return false;
         }
 
@@ -152,7 +152,7 @@ class PageTemplate
 
         if (!self::test('bricks/', $file))
         {
-            trigger_error('Nonexistent template requested: template/bricks/'.$file, E_USER_WARNING);
+            Log::error('Nonexistent template requested: template/bricks/'.$file);
             return;
         }
 
@@ -188,7 +188,7 @@ class PageTemplate
             return;
         }
 
-        trigger_error('Nonexistent template requested: template/localized/'.$_file, E_USER_WARNING);
+        Log::error('Nonexistent template requested: template/localized/'.$_file);
     }
 
     private function localizedBrickIf(mixed $boolish, string $file, array $localVars = []) : void
@@ -544,7 +544,7 @@ class PageTemplate
         $this->prepareScripts();
 
         // db profiling
-        if (Cfg::get('DEBUG') >= LOG_LEVEL_INFO && User::isInGroup(U_GROUP_DEV | U_GROUP_ADMIN))
+        if (Cfg::get('LOG_LEVEL') >= Log::LEVEL_INFO && User::isInGroup(U_GROUP_DEV | U_GROUP_ADMIN))
             $this->dbProfiles = \Aowow\DB::getProfiles();
     }
 

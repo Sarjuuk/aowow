@@ -1741,6 +1741,13 @@ var g_quest_types = {
     89: 'Рейд (25)'
 };
 
+var g_quest_indicators = {
+    1: 'Категория',
+    2: 'Начинает',
+    3: 'Завершает',
+    4: 'Цели'
+};
+
 var g_sides = {
     1: 'Альянс',
     2: 'Орда',
@@ -2812,6 +2819,7 @@ var LANG = {
 
     lvzone_xman: "$1 игроков",
     lvzone_xvx:  "$1x$2",
+    lvzone_partof: "Часть зоны", // aowow - custom
 
     lvpet_exotic: "Экзотический",
 

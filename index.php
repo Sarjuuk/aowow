@@ -16,7 +16,7 @@ parse_str(parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $query);
 if (array_find($query, fn($x) => !is_string($x)))
 {
     header('Location: .', true, 302);
-    exit;
+    exit();
 }
 
 if (($page = array_key_first($query)) !== null)
@@ -25,14 +25,14 @@ if (($page = array_key_first($query)) !== null)
     if (preg_match('/[^a-z-]/i', $page))
     {
         header('Location: .', true, 302);                   // discard request and go home
-        exit;
+        exit();
     }
 
     // fix page calls - pages like search use the page call directly and expect it as lower case
     if (preg_match('/[A-Z]/', $page))
     {
         header('Location: '.str_replace('?'.$page, '?'.Util::lower($page), $_SERVER['REQUEST_URI']), true, 302);
-        exit;
+        exit();
     }
 
     $pageCall  = strtr($page, '-', '');

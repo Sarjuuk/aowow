@@ -17,7 +17,7 @@ trait SmartHelper
         else if ($type == Type::OBJECT && ($_ = DB::Aowow()->selectCell('SELECT `typeId` FROM ::objects_spawns WHERE `guid` = %i', $guid)))
             return $_;
 
-        trigger_error('SmartAI::resolveGuid - failed to resolve guid '.$guid.' of type '.$type, E_USER_WARNING);
+        Log::info('failed to resolve guid '.$guid.' of type '.$type);
         return null;
     }
 
@@ -41,7 +41,7 @@ trait SmartHelper
     {
         if ($x = ($flags & ~SmartAI::CAST_FLAG_VALIDATE))
         {
-            trigger_error('SmartAI::castFlags - unknown SmartCastFlags '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown SmartCastFlags '.Util::asBin($x).' set on id #'.$this->id);
             $flags &= SmartAI::CAST_FLAG_VALIDATE;
         }
 
@@ -57,7 +57,7 @@ trait SmartHelper
     {
         if ($x = ($flags & ~NPC_FLAG_VALIDATE))
         {
-            trigger_error('SmartAI::npcFlags - unknown NpcFlags '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown NpcFlags '.Util::asBin($x).' set on id #'.$this->id);
             $flags &= NPC_FLAG_VALIDATE;
         }
 
@@ -73,7 +73,7 @@ trait SmartHelper
     {
         if ($x = ($flags & ~UNIT_DYNFLAG_VALIDATE))
         {
-            trigger_error('SmartAI::dynFlags - unknown unit dynFlags '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown unit dynFlags '.Util::asBin($x).' set on id #'.$this->id);
             $flags &= UNIT_DYNFLAG_VALIDATE;
         }
 
@@ -89,7 +89,7 @@ trait SmartHelper
     {
         if ($x = ($flags & ~GO_FLAG_VALIDATE))
         {
-            trigger_error('SmartAI::goFlags - unknown GameobjectFlags '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown GameobjectFlags '.Util::asBin($x).' set on id #'.$this->id);
             $flags &= GO_FLAG_VALIDATE;
         }
 
@@ -105,7 +105,7 @@ trait SmartHelper
     {
         if ($x = ($flags & ~SmartAI::SPAWN_FLAG_VALIDATE))
         {
-            trigger_error('SmartAI::spawnFlags - unknown SmartSpawnFlags '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown SmartSpawnFlags '.Util::asBin($x).' set on id #'.$this->id);
             $flags &= SmartAI::SPAWN_FLAG_VALIDATE;
         }
 
@@ -121,13 +121,13 @@ trait SmartHelper
     {
         if ($x = ($flags & ~UNIT_FLAG_VALIDATE))
         {
-            trigger_error('SmartAI::unitFlags - unknown UnitFlags '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown UnitFlags '.Util::asBin($x).' set on id #'.$this->id);
             $flags &= UNIT_FLAG_VALIDATE;
         }
 
         if ($x = ($flags2 & ~UNIT_FLAG2_VALIDATE))
         {
-            trigger_error('SmartAI::unitFlags - unknown UnitFlags2 '.Util::asBin($x).' set on id #'.$this->id, E_USER_NOTICE);
+            Log::info('unknown UnitFlags2 '.Util::asBin($x).' set on id #'.$this->id);
             $flags2 &= UNIT_FLAG2_VALIDATE;
         }
 

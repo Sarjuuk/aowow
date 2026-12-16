@@ -75,12 +75,12 @@ CLISetup::registerUtility(new class extends UtilityScript
                 $todo = $_;
             else
             {
-                CLI::write('[build] no valid script names supplied', CLI::LOG_ERROR);
+                CLI::write('[build] no valid script names supplied', Log::LEVEL_ERROR);
                 return false;
             }
 
             // supplement self::NOTE_START
-            CLI::write('             - '.Lang::concat($todo), CLI::LOG_BLANK, false);
+            CLI::write('             - '.Lang::concat($todo), Log::LEVEL_ALWAYS, false);
             CLI::write();
         }
         else if ($todo)
@@ -98,7 +98,7 @@ CLISetup::registerUtility(new class extends UtilityScript
             if (CLISetup::writeDir($ud))
                 continue;
 
-            CLI::write('[build] could not create directory: '.CLI::bold($ud), CLI::LOG_ERROR);
+            CLI::write('[build] could not create directory: '.CLI::bold($ud), Log::LEVEL_ERROR);
             return false;
         }
 
@@ -120,7 +120,7 @@ CLISetup::registerUtility(new class extends UtilityScript
             else
                 $done[] = $cmd;
 
-            CLI::write('[build] subscript \''.$cmd.'\' returned '.($success ? 'successfully' : 'with errors'), $success ? CLI::LOG_OK : CLI::LOG_ERROR);
+            CLI::write('[build] subscript \''.$cmd.'\' returned '.($success ? 'successfully' : 'with errors'), $success ? Log::LEVEL_OK : Log::LEVEL_ERROR);
             CLI::write();
 
             set_time_limit($this->defaultExecTime);         // reset to default for the next script

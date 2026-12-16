@@ -79,7 +79,7 @@ abstract class Util
     private static ?array $perfectGems = null;
     private static  array $notes       = [];
 
-    public static function addNote(string $note, int $uGroupMask = U_GROUP_EMPLOYEE, int $level = LOG_LEVEL_ERROR) : void
+    public static function addNote(string $note, int $uGroupMask = U_GROUP_EMPLOYEE, int $level = Log::LEVEL_ERROR) : void
     {
         self::$notes[] = [$note, $uGroupMask, $level];
     }
@@ -87,7 +87,7 @@ abstract class Util
     public static function getNotes() : ?array
     {
         $notes = [];
-        $severity = LOG_LEVEL_INFO;
+        $severity = Log::LEVEL_INFO;
         foreach (self::$notes as $k => [$note, $uGroup, $level])
         {
             if ($uGroup && !User::isInGroup($uGroup))
@@ -176,7 +176,7 @@ abstract class Util
         }
         catch (\JsonException $e)
         {
-            trigger_error(__METHOD__.' - '.$e->getMessage(), E_USER_WARNING);
+            Log::exception($e);
             return '';
         }
     }
@@ -607,7 +607,7 @@ abstract class Util
         }
         catch (\JsonException $e)
         {
-            trigger_error(__METHOD__.' - '.$e->getMessage(), E_USER_WARNING);
+            Log::exception($e);
             return '';
         }
     }
@@ -630,12 +630,12 @@ abstract class Util
             if (fWrite($handle, $content))
                 $success = true;
             else
-                trigger_error('could not write to file', E_USER_WARNING);
+                Log::error('could not write to file');
 
             fClose($handle);
         }
         else
-            trigger_error('could not create file', E_USER_WARNING);
+            Log::error('could not create file');
 
         if ($success)
             @chmod($file, self::FILE_ACCESS);
@@ -652,7 +652,7 @@ abstract class Util
         if ($exist)
         {
             if (fileperms($dir) != self::DIR_ACCESS && !@chmod($dir, self::DIR_ACCESS))
-                trigger_error($dir . ' may be inaccessible to the web service.', E_USER_WARNING);
+                Log::warn($dir, 'may be inaccessible to the web service.');
 
             return is_writable($dir);
         }
@@ -666,7 +666,7 @@ abstract class Util
         if (@mkdir($dir, self::DIR_ACCESS, true))
             return true;
 
-        trigger_error('could not create directory', E_USER_WARNING);
+        Log::error('could not create directory');
         return false;
     }
 
@@ -888,6 +888,10 @@ abstract class Util
 
     public static function mask2bits(int $bitmask, int $offset = 0) : array
     {
+        // clamp to 32bit (max size of wow client integers)
+        // also removes the sign, which is needed as PHP shifts as arithmetic
+        $bitmask &= 0xFFFFFFFF;
+
         $bits = [];
         for ($i = 0; $bitmask; ++$i, $bitmask >>= 1)
             if ($bitmask & 1)
@@ -945,7 +949,7 @@ abstract class Util
             }, '');
     }
 
-    public static function buildPosFixMenu(int $mapId, float $posX, float $posY, int $type, int $guid, int $parentArea = 0, int $parentFloor = 0) : array
+    public static function buildPosFixMenu(int $mapId, float $posX, float $posY, int $type, int $guid, int $parentArea = 0, int $parentFloor = 0, bool $noBulkMove = true) : array
     {
         $points = WorldPosition::toZonePos($mapId, $posX, $posY);
         if (!$points || count($points) < 2)
@@ -963,7 +967,8 @@ abstract class Util
             else if ($p['areaId'] == $parentArea)
                 $menu[$p['areaId']] = [$p['areaId'], '$g_zones['.$p['areaId'].']', '', null, ['class' => 'checked q0']];
             else
-                $menu[$p['areaId']] = [$p['areaId'], '$g_zones['.$p['areaId'].']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$p['areaId'].', 0)', null, null];
+                $menu[$p['areaId']] = [$p['areaId'], '$g_zones['.$p['areaId'].']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$p['areaId'].', 0, false)',
+                    $noBulkMove ? null : [[0, 'Bulk move all nearby entities', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$p['areaId'].', 0, true)', null, null]], null];
         }
 
         foreach ($floors as $area => $f)
@@ -978,7 +983,8 @@ abstract class Util
                 if ($n == $parentFloor)
                     $menu[$area][MENU_IDX_SUB][] = [$n, '$g_zone_areas['.$area.']['.($n - 1).']', '', null, ['class' => 'checked q0']];
                 else
-                    $menu[$area][MENU_IDX_SUB][] = [$n, '$g_zone_areas['.$area.']['.($n - 1).']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$area.', '.$n.')'];
+                    $menu[$area][MENU_IDX_SUB][] = [$n, '$g_zone_areas['.$area.']['.($n - 1).']', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$area.', '.$n.', false)',
+                        $noBulkMove ? null : [[0, 'Bulk move all nearby entities', '$spawnposfix.bind(null, '.$type.', '.$guid.', '.$area.', '.$n.', true)', null, null]], null];
             }
         }
 
@@ -1007,7 +1013,7 @@ abstract class Util
 
         if (!$template)
         {
-            trigger_error('Util::SendMail() - mail template not found: '.$tplFile, E_USER_WARNING);
+            Log::error('mail template not found:', $tplFile);
             return false;
         }
 
@@ -1029,9 +1035,9 @@ abstract class Util
                    'Reply-To: '     . Cfg::get('CONTACT_EMAIL') . "\n" .
                    'X-Mailer: PHP/' . phpversion();
 
-        if (Cfg::get('DEBUG') >= LOG_LEVEL_INFO)
+        if (Cfg::get('DEBUG'))
         {
-            Util::addNote("Redirected from Util::sendMail:\n\nTo: " . $email . "\n\nSubject: " . $subject . "\n\n" . $body, U_GROUP_NONE, LOG_LEVEL_INFO);
+            Util::addNote("Redirected from Util::sendMail:\n\nTo: " . $email . "\n\nSubject: " . $subject . "\n\n" . $body, U_GROUP_NONE, Log::LEVEL_INFO);
             return true;
         }
 

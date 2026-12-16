@@ -1741,6 +1741,13 @@ var g_quest_types = {
     89: 'Banda (25)'
 };
 
+var g_quest_indicators = {
+    1: 'Categoría',
+    2: 'Empieza',
+    3: 'Termina',
+    4: 'Objetivos'
+};
+
 var g_sides = {
     1: 'Alianza',
     2: 'Horda',
@@ -2811,6 +2818,7 @@ var LANG = {
 
     lvzone_xman: "$1-jugador",
     lvzone_xvx:  "$1c$2",
+    lvzone_partof: "Parte de", // aowow - custom
 
     lvpet_exotic: "Exótica",
 

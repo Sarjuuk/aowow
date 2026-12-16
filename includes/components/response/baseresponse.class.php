@@ -87,7 +87,7 @@ trait TrCache
         if ($this->_cacheType == CACHE_TYPE_NONE)
             return;
 
-        if (!Cfg::get('CACHE_MODE') /* || Cfg::get('DEBUG') */)
+        if (!Cfg::get('CACHE_MODE'))
             return;
 
         if (!$this->decay)
@@ -144,7 +144,7 @@ trait TrCache
         if ($this->_cacheType == CACHE_TYPE_NONE)
             return false;
 
-        if (!Cfg::get('CACHE_MODE') /* || Cfg::get('DEBUG') */)
+        if (!Cfg::get('CACHE_MODE'))
             return false;
 
         $cKey = $this->formatCacheKey();
@@ -223,7 +223,8 @@ trait TrCache
     {
         if (!class_exists('\Memcached'))
         {
-            trigger_error('Memcached is enabled by us but not in php!', E_USER_WARNING);
+            Log::error('Memcached is enabled by us but not in php!');
+            Cfg::set('CACHE_MODE', Cfg::get('CACHE_MODE') & ~CACHE_MODE_MEMCACHED);
             return null;
         }
 
@@ -515,7 +516,7 @@ abstract class BaseResponse
         if ($this->expectedPOST)
         {
             if ($_POST)
-                $this->_post = filter_input_array(INPUT_POST, $this->expectedPOST);
+                $this->_post = filter_input_array(INPUT_POST, array_map(self::setScalarRequired(...), $this->expectedPOST));
             else
                 $this->_post = array_fill_keys(array_keys($this->expectedPOST), null);
         }
@@ -523,7 +524,7 @@ abstract class BaseResponse
         if ($this->expectedGET)
         {
             if ($_GET)
-                $this->_get = filter_input_array(INPUT_GET, $this->expectedGET);
+                $this->_get = filter_input_array(INPUT_GET, array_map(self::setScalarRequired(...), $this->expectedGET));
             else
                 $this->_get = array_fill_keys(array_keys($this->expectedGET), null);
         }
@@ -531,17 +532,26 @@ abstract class BaseResponse
         if ($this->expectedCOOKIE)
         {
             if ($_COOKIE)
-                $this->_cookie = filter_input_array(INPUT_COOKIE, $this->expectedCOOKIE);
+                $this->_cookie = filter_input_array(INPUT_COOKIE, array_map(self::setScalarRequired(...), $this->expectedCOOKIE));
             else
                 $this->_cookie = array_fill_keys(array_keys($this->expectedCOOKIE), null);
         }
+    }
+
+    private static function setScalarRequired(array $filter) : array
+    {
+        $filter['flags'] ??= 0;
+        if (!($filter['flags'] & FILTER_REQUIRE_ARRAY))
+            $filter['flags'] |= FILTER_REQUIRE_SCALAR;
+
+        return $filter;
     }
 
     protected function forward(string $url = '') : never
     {
         $this->sendNoCacheHeader();
         header('Location: '.($url ?: '.'), true, 302);
-        exit;
+        exit();
     }
 
     protected function forwardToSignIn(string $next = '') : never

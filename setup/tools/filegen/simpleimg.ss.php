@@ -163,7 +163,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         if (!$this->checkSourceDirs())
         {
-            CLI::write('[simpleimg] one or more required directories are missing:', CLI::LOG_ERROR);
+            CLI::write('[simpleimg] one or more required directories are missing:', Log::LEVEL_ERROR);
             $this->success = false;
             return false;
         }
@@ -182,7 +182,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             if (!$files)
             {
-                CLI::write('[simpleimg] source directory "'.CLI::bold($search).'" does not contain files matching "'.CLI::bold($pattern), CLI::LOG_ERROR);
+                CLI::write('[simpleimg] source directory "'.CLI::bold($search).'" does not contain files matching "'.CLI::bold($pattern), Log::LEVEL_ERROR);
                 $this->success = false;
                 continue;
             }
@@ -229,7 +229,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                                 if (!CLISetup::getOpt('force') && file_exists($outFile))
                                 {
-                                    CLI::write('[simpleimg] '.$this->status.' - file '.$outFile.' was already processed', CLI::LOG_BLANK, true, true);
+                                    CLI::write('[simpleimg] '.$this->status.' - file '.$outFile.' was already processed', Log::LEVEL_ALWAYS, true, true);
                                     continue;
                                 }
 
@@ -281,10 +281,10 @@ CLISetup::registerSetup("build", new class extends SetupScript
                             imagecopyresampled($dest, $src, 5, 0, 64 + 1, 32 + 1, 10, 16, 18, 28);
 
                             if (imagegif($dest, $dest.'quest_startend.gif'))
-                                CLI::write('                extra - image '.$dest.'quest_startend.gif written', CLI::LOG_OK);
+                                CLI::write('                extra - image '.$dest.'quest_startend.gif written', Log::LEVEL_OK);
                             else
                             {
-                                CLI::write('                extra - could not create image '.$dest.'quest_startend.gif', CLI::LOG_ERROR);
+                                CLI::write('                extra - could not create image '.$dest.'quest_startend.gif', Log::LEVEL_ERROR);
                                 $this->success = false;
                             }
 
@@ -300,7 +300,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
                         if (!CLISetup::getOpt('force') && file_exists($outFile))
                         {
-                            CLI::write('[simpleimg] '.$this->status.' - file '.$outFile.' was already processed', CLI::LOG_BLANK, true, true);
+                            CLI::write('[simpleimg] '.$this->status.' - file '.$outFile.' was already processed', Log::LEVEL_ALWAYS, true, true);
                             continue;
                         }
 
@@ -377,7 +377,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             DB::Aowow()->qry('UPDATE ::icons SET `cuFlags` = `cuFlags` | %i WHERE `name` IN %in', CUSTOM_EXCLUDE_FOR_LISTVIEW, $iconNames);
 
-            CLI::write('[simpleimg] the following '.count($missing).' images where referenced by DBC but not in the mpqData directory. They may need to be converted by hand later on.', CLI::LOG_WARN);
+            CLI::write('[simpleimg] the following '.count($missing).' images where referenced by DBC but not in the mpqData directory. They may need to be converted by hand later on.', Log::LEVEL_WARN);
             foreach ($missing as $m)
                 CLI::write(' - '.$m);
         }

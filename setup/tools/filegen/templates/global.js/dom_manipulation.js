@@ -169,8 +169,8 @@ function g_insertTag(where, tagOpen, tagClose, repFunc)
 */
     }
 
-    if (n.onkeyup)
-        n.onkeyup();
+    if (n.oninput)
+        n.oninput();
 }
 
 function g_onAfterTyping(input, func, delay)
@@ -185,7 +185,7 @@ function g_onAfterTyping(input, func, delay)
         }
         timerId = setTimeout(func, delay);
     };
-    input.onkeyup = ldsgksdgnlk623;
+    input.oninput = ldsgksdgnlk623;
 }
 
 function g_onClick(el, func)

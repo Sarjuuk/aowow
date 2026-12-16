@@ -1351,7 +1351,7 @@ $WH.g_setJsonSpellLevel = function(json, level)
     $WH.cO(json, $WH.g_convertScalingSpell(level, json.scadist));
 }
 
-$WH.g_setTooltipLevel = function(tooltip, level) {
+$WH.g_setTooltipLevel = function(tooltip, level, buff) {
     var _ = typeof tooltip;
 
     if (_ == 'number') {

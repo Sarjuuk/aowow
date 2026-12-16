@@ -102,13 +102,13 @@ class LootByItem extends Loot
         {
             // check for possible database inconsistencies
             if (!$ref['chance'] && !$ref['isGrouped'])
-                trigger_error('Loot by Item: Ungrouped Item/Ref '.$ref['item'].' has 0% chance assigned!', E_USER_WARNING);
+                Log::info('Loot by Item: Ungrouped Item/Ref '.$ref['item'].' has 0% chance assigned!');
 
             if ($ref['isGrouped'] && $ref['sumChance'] > 100)
-                trigger_error('Loot by Item: Group with Item/Ref '.$ref['item'].' has '.number_format($ref['sumChance'], 2).'% total chance! Some items cannot drop!', E_USER_WARNING);
+                Log::info('Loot by Item: Group with Item/Ref '.$ref['item'].' has '.number_format($ref['sumChance'], 2).'% total chance! Some items cannot drop!');
 
             if ($ref['isGrouped'] && $ref['sumChance'] >= 100 && !$ref['chance'])
-                trigger_error('Loot by Item: Item/Ref '.$ref['item'].' with adaptive chance cannot drop. Group already at 100%!', E_USER_WARNING);
+                Log::info('Loot by Item: Item/Ref '.$ref['item'].' with adaptive chance cannot drop. Group already at 100%!');
 
             $chance = abs($ref['chance'] ?: (100 - $ref['sumChance']) / $ref['nZeroItems']) / 100;
 

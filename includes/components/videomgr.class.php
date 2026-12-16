@@ -26,10 +26,9 @@ class VideoMgr
 
         self::$tmpFile = sprintf(self::PATH_TEMP, User::$username.'-'.$destType.'-'.$destTypeId.'-'.$uid);
 
-        $tmpFile = fopen(self::$tmpFile, 'w');
-        if (!$tmpFile)
+        if (!($tmpFile = fopen(self::$tmpFile, 'w')))
         {
-            trigger_error('VideoMrg::saveSuggestion - failed to create temp file');
+            Log::error('failed to create temp file.');
             return false;
         }
 
@@ -202,7 +201,7 @@ class VideoMgr
             {
                 if (empty($p['name']))
                 {
-                    trigger_error('VideoMgr::getPages - video linked to nonexistent type/typeId combination: '.$p['type'].'/'.$p['typeId'], E_USER_NOTICE);
+                    Log::error('video linked to nonexistent type/typeId combination:', $p['type'].'/'.$p['typeId']);
                     unset($p);
                 }
                 else

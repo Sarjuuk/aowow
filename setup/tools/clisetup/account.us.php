@@ -67,14 +67,14 @@ CLISetup::registerUtility(new class extends UtilityScript
             CLI::write();
 
             if (!$name && !Util::validateUsername($uiAccount['name'], $e) && $e)
-                CLI::write(Lang::account($e == 1 ? 'errNameLength' : 'errNameChars'), CLI::LOG_ERROR);
+                CLI::write(Lang::account($e == 1 ? 'errNameLength' : 'errNameChars'), Log::LEVEL_ERROR);
             else if (!$name)
                 $name = $uiAccount['name'];
 
             if (!$passw && !Util::validatePassword($uiAccount['pass1'], $e) && $e)
-                CLI::write($e == 1 ? Lang::account('errPassLength') : Lang::main('intError'), CLI::LOG_ERROR);
+                CLI::write($e == 1 ? Lang::account('errPassLength') : Lang::main('intError'), Log::LEVEL_ERROR);
             else if (!$passw && $uiAccount['pass1'] != $uiAccount['pass2'])
-                CLI::write(Lang::account('passMismatch'), CLI::LOG_ERROR);
+                CLI::write(Lang::account('passMismatch'), Log::LEVEL_ERROR);
             else if (!$passw)
                 $passw = $uiAccount['pass1'];
 
@@ -83,13 +83,13 @@ CLISetup::registerUtility(new class extends UtilityScript
             else if (!$email && empty($uiAccount['email']))
             {
                 $email = Cfg::get('CONTACT_EMAIL');
-                CLI::write('[account] no email given, using default: ' . Cfg::get('CONTACT_EMAIL'), CLI::LOG_INFO);
+                CLI::write('[account] no email given, using default: ' . Cfg::get('CONTACT_EMAIL'), Log::LEVEL_INFO);
             }
         }
         else if ($this->fields)
         {
             CLI::write();
-            CLI::write("[account] admin creation aborted", CLI::LOG_INFO);
+            CLI::write("[account] admin creation aborted", Log::LEVEL_INFO);
             CLI::write();
             return true;
         }
@@ -99,7 +99,7 @@ CLISetup::registerUtility(new class extends UtilityScript
 
         if ($username = DB::Aowow()->selectCell('SELECT `username` FROM ::account WHERE (LOWER(`username`) = LOWER(%s) OR LOWER(`email`) = LOWER(%s)) AND (`status` <> %i OR (`status` = %i AND `statusTimer` > UNIX_TIMESTAMP()))', $name, $email, ACC_STATUS_NEW, ACC_STATUS_NEW))
         {
-            CLI::write('[account] ' . (Util::lower($name) == Util::lower($username) ? Lang::account('nameInUse') : Lang::account('mailInUse')), CLI::LOG_ERROR);
+            CLI::write('[account] ' . (Util::lower($name) == Util::lower($username) ? Lang::account('nameInUse') : Lang::account('mailInUse')), Log::LEVEL_ERROR);
             CLI::write();
             return false;
         }
@@ -110,13 +110,13 @@ CLISetup::registerUtility(new class extends UtilityScript
             $newId = DB::Aowow()->selectCell('SELECT `id` FROM ::account WHERE LOWER(`username`) = LOWER(%s)', $name);
             Util::gainSiteReputation($newId, SITEREP_ACTION_REGISTER);
 
-            CLI::write("[account] admin ".$name." created successfully", CLI::LOG_OK);
+            CLI::write("[account] admin ".$name." created successfully", Log::LEVEL_OK);
             CLI::write();
 
             return true;
         }
 
-        CLI::write('[account] ' . Lang::main('intError'), CLI::LOG_ERROR);
+        CLI::write('[account] ' . Lang::main('intError'), Log::LEVEL_ERROR);
         CLI::write();
 
         return false;

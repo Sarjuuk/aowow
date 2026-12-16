@@ -837,9 +837,9 @@ class QuestBaseResponse extends TemplateResponse implements ICache
 
         // add basic scaling info
         if ($this->rewardsScaler)
-            $this->rewardsScaler += array(
-                'minLevel' => $_minLevel,
-                'maxLevel' => $_level < 0 ? MAX_LEVEL : $_minLevel
+            $this->rewardsScaler += array(                  // minLevel == maxLevel signifies scaling via js
+                'minLevel' => $_level < 0 ? $_minLevel : $_level,
+                'maxLevel' => $_level < 0 ? MAX_LEVEL  : $_level
             );
 
 
@@ -937,6 +937,7 @@ class QuestBaseResponse extends TemplateResponse implements ICache
         $comp       = $this->subject->getField('rewardMoneyMaxLevel');
         $questMoney = $this->subject->getField('rewardOrReqMoney');
         $minLevel   = $this->subject->getField('minLevel');
+        $level      = $this->subject->getField('level');
         $realComp   = max($comp, $questMoney);
 
         if ($realComp > 0)
@@ -954,7 +955,7 @@ class QuestBaseResponse extends TemplateResponse implements ICache
             if ($this->subject->getField('level') < 0)
                 $this->rewardsScaler['coin']['levels'] = array_fill_keys(range($minLevel, MAX_LEVEL), max(0, $questMoney));
             else
-                $this->rewardsScaler['coin']['levels'] = [$minLevel => max(0, $questMoney)];
+                $this->rewardsScaler['coin']['levels'] = [$level => max(0, $questMoney)];
         }
 
         // itemChoices
@@ -1134,6 +1135,7 @@ class QuestBaseResponse extends TemplateResponse implements ICache
         if ($rewardEntry = $this->subject->getField('rewardXPId'))
         {
             $minLevel = $this->subject->getField('minLevel');
+            $level    = $this->subject->getField('level');
             $gains[0] = true;
 
             $this->rewardsScaler['xp']['multiplier'] = 1;
@@ -1141,7 +1143,7 @@ class QuestBaseResponse extends TemplateResponse implements ICache
             if ($this->subject->getField('level') < 0)
                 $this->rewardsScaler['xp']['levels'] = DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, %n FROM ::questxp WHERE `id` BETWEEN %i AND %i', 'field'.(++$rewardEntry), $minLevel, MAX_LEVEL) ?: [];
             else
-                $this->rewardsScaler['xp']['levels'] = [$minLevel => $this->subject->getField('rewardXP')];
+                $this->rewardsScaler['xp']['levels'] = [$level => $this->subject->getField('rewardXP')];
         }
 
         // honor points

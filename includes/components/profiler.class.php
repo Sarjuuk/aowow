@@ -132,7 +132,7 @@ class Profiler
         $queuePID = self::queueStatus();
         if ($queuePID && $queuePID != $pid)
         {
-            trigger_error('pSync - another queue with PID #'.$queuePID.' is already running', E_USER_WARNING);
+            Log::info('another queue with PID #'.$queuePID.' is already running');
             return false;
         }
 
@@ -263,17 +263,15 @@ class Profiler
 
     private static function queueInsert(int $realmId, int $guid, int $type, int $localId) : void
     {
-        if ($rData = DB::Aowow()->selectRow('SELECT `requestTime` AS "time", `status` FROM ::profiler_sync WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i AND `status` <> %i', $realmId, $guid, $type, $localId, PR_QUEUE_STATUS_WORKING))
+        if ($row = DB::Aowow()->selectRow('SELECT `status` AS "0", UNIX_TIMESTAMP(`lastUpdated`) AS "1" FROM ::profiler_sync WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i', $realmId, $guid, $type))
         {
-            // not on already scheduled - recalc time and set status to PR_QUEUE_STATUS_WAITING
-            if ($rData['status'] != PR_QUEUE_STATUS_WAITING)
-            {
-                $newTime = Cfg::get('DEBUG') ? time() : max($rData['time'] + Cfg::get('PROFILER_RESYNC_DELAY'), time());
-                DB::Aowow()->qry('UPDATE ::profiler_sync SET `requestTime` = %i, `status` = %i, `errorCode` = 0 WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i', $newTime, PR_QUEUE_STATUS_WAITING, $realmId, $guid, $type, $localId);
-            }
+            [$status, $lastUpdated] = $row;
+            // don't reschedule profiles set READY within PROFILER_RESYNC_DELAY
+            if (!in_array($status, [PR_QUEUE_STATUS_WAITING, PR_QUEUE_STATUS_WORKING]) && ($status != PR_QUEUE_STATUS_READY || Cfg::get('DEBUG') || $lastUpdated + Cfg::get('PROFILER_RESYNC_DELAY') < time()))
+                DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = 0 WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i AND `typeId` = %i', PR_QUEUE_STATUS_WAITING, $realmId, $guid, $type, $localId);
         }
         else
-            DB::Aowow()->qry('REPLACE INTO ::profiler_sync (`realm`, `realmGUID`, `type`, `typeId`, `requestTime`, `status`, `errorCode`) VALUES (%i, %i, %i, %i, UNIX_TIMESTAMP(), %i, 0)', $realmId, $guid, $type, $localId, PR_QUEUE_STATUS_WAITING);
+            DB::Aowow()->qry('INSERT INTO ::profiler_sync (`realm`, `realmGUID`, `type`, `typeId`, `status`, `errorCode`) VALUES (%i, %i, %i, %i, %i, 0)', $realmId, $guid, $type, $localId, PR_QUEUE_STATUS_WAITING);
     }
 
     public static function scheduleResync(int $type, int $realmId, int $guid) : int
@@ -298,14 +296,14 @@ class Profiler
 
                 break;
             default:
-                trigger_error('scheduling resync for unknown type #'.$type.' omiting..', E_USER_WARNING);
+                Log::warn('scheduling resync for unknown DBType #'.$type.' omiting..');
                 return 0;
         }
 
         if (!$newId)
-            trigger_error('Profiler::scheduleResync() - tried to resync type #'.$type.' guid #'.$guid.' from realm #'.$realmId.' without preloaded data', E_USER_WARNING);
+            Log::warn('tried to resync type #'.$type.' guid #'.$guid.' from realm #'.$realmId.' without preloaded data');
         else if (!self::queueStart($msg))
-            trigger_error('Profiler::scheduleResync() - '.$msg, E_USER_WARNING);
+            Log::error($msg);
 
         return $newId;
     }
@@ -343,22 +341,22 @@ class Profiler
         else
         {
             // error out all profiles with status WORKING, that are older than 60sec
-            DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = %i WHERE `status` = %i AND `requestTime` < %i', PR_QUEUE_STATUS_ERROR, PR_QUEUE_ERROR_UNK, PR_QUEUE_STATUS_WORKING, time() - MINUTE);
+            DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = %i WHERE `status` = %i AND `lastUpdated` < NOW() - INTERVAL 1 MINUTE', PR_QUEUE_STATUS_ERROR, PR_QUEUE_ERROR_UNK, PR_QUEUE_STATUS_WORKING);
 
-            $subjectStatus = DB::Aowow()->selectAssoc('SELECT `typeId` AS ARRAY_KEY, `status`, `realm`, `errorCode`, `requestTime` FROM ::profiler_sync WHERE `type` = %i AND `typeId` IN %in', $type, $subjectGUIDs);
-            $queue         = DB::Aowow()->selectCol('SELECT CONCAT(`type`, ":", `typeId`) FROM ::profiler_sync WHERE `status` = %i AND `requestTime` < UNIX_TIMESTAMP() ORDER BY `requestTime` ASC', PR_QUEUE_STATUS_WAITING);
+            $subjectStatus = DB::Aowow()->selectAssoc('SELECT `typeId` AS ARRAY_KEY, `status`, `realm`, `errorCode` FROM ::profiler_sync WHERE `type` = %i AND `typeId` IN %in', $type, $subjectGUIDs);
+            $queue         = DB::Aowow()->selectCol('SELECT CONCAT(`type`, ":", `typeId`) FROM ::profiler_sync WHERE `status` = %i ORDER BY `lastUpdated` ASC', PR_QUEUE_STATUS_WAITING);
             foreach ($subjectGUIDs as $guid)
             {
                 if (empty($subjectStatus[$guid]))           // whelp, thats some error..
                     $response[] = [PR_QUEUE_STATUS_ERROR, 0, 0, PR_QUEUE_ERROR_UNK];
                 else if ($subjectStatus[$guid]['status'] == PR_QUEUE_STATUS_ERROR)
                     $response[] = [PR_QUEUE_STATUS_ERROR, 0, 0, $subjectStatus[$guid]['errorCode']];
-                else if ($subjectStatus[$guid]['requestTime'] > time())
+                else if ($subjectStatus[$guid]['status'] == PR_QUEUE_STATUS_READY)
                     $response[] = [PR_QUEUE_STATUS_READY, 0, 0, 0];
                 else
                     $response[] = array(
                         $subjectStatus[$guid]['status'],
-                        $subjectStatus[$guid]['status'] != PR_QUEUE_STATUS_READY ? Cfg::get('PROFILER_RESYNC_PING') : 0,
+                        Cfg::get('PROFILER_RESYNC_PING'),
                         array_search($type.':'.$guid, $queue) + 1,
                         0,
                         1                                   // nResyncs - unsure about this one
@@ -385,15 +383,13 @@ class Profiler
 
         $profileId = $profile['id'];
 
-        CLI::write('fetching char '.$char['name'].' (#'.$charGuid.') from realm #'.$realmId);
+        CLI::write('fetching char '.$char['name'].' (#'.$charGuid.') from realm #'.$realmId, Log::LEVEL_INFO);
 
         if (!$char['online'] && $char['logout_time'] <= $profile['lastupdated'])
         {
             DB::Aowow()->qry('UPDATE ::profiler_profiles SET `lastupdated` = %i WHERE `id` = %i', time(), $profileId);
             return self::FETCH_RESULT_OK_UNCHANGED;
         }
-
-        CLI::write('writing...');
 
         $ra = ChrRace::from($char['race']);
         $cl = ChrClass::from($char['class']);
@@ -469,7 +465,7 @@ class Profiler
             DB::Aowow()->qry('INSERT INTO ::profiler_items %v', $data);
         }
 
-        CLI::write(' ..inventory');
+        CLI::write(' ..inventory', Log::LEVEL_INFO, tmpRow: true);
 
 
         /**************/
@@ -594,7 +590,7 @@ class Profiler
             {
                 if (!isset($profSpec[$eId]))
                 {
-                    trigger_error('char #'.$charGuid.' on realm #'.$realmId.' has item in slot #'.$slot.' with invalid perm enchantment #'.CLI::bold($eId), E_USER_WARNING);
+                    Log::info('char #'.$charGuid.' on realm #'.$realmId.' has item in slot #'.$slot.' with invalid perm enchantment #'.CLI::bold($eId));
                     continue;
                 }
 
@@ -607,7 +603,7 @@ class Profiler
 
         $data['lastupdated'] = time();
 
-        CLI::write(' ..basic info');
+        CLI::write(' ..basic info', Log::LEVEL_INFO, tmpRow: true);
 
 
         /***************/
@@ -634,7 +630,7 @@ class Profiler
 
                 if (!$morePet)
                 {
-                    trigger_error('char #'.$charGuid.' on realm #'.$realmId.' owns pet #'.$petGuid.' (creature entry: #'.$petData['entry'].') without pet family. skipping...', E_USER_WARNING);
+                    Log::info('char #'.$charGuid.' on realm #'.$realmId.' owns pet #'.$petGuid.' (creature entry: #'.$petData['entry'].') without pet family. skipping...');
                     continue;
                 }
 
@@ -661,7 +657,7 @@ class Profiler
                 DB::Aowow()->qry('INSERT INTO ::profiler_pets %v', $pet);
             }
 
-            CLI::write(' ..hunter pets');
+            CLI::write(' ..hunter pets', Log::LEVEL_INFO, tmpRow: true);
         }
 
 
@@ -679,7 +675,7 @@ class Profiler
                 'questId' => $quests
             ));
 
-        CLI::write(' ..quests');
+        CLI::write(' ..quests', Log::LEVEL_INFO, tmpRow: true);
 
 
         // known skills (professions only) //
@@ -713,7 +709,7 @@ class Profiler
             ));
         }
 
-        CLI::write(' ..professions');
+        CLI::write(' ..professions', Log::LEVEL_INFO, tmpRow: true);
 
 
         // reputation //
@@ -754,7 +750,7 @@ class Profiler
 
         DB::Aowow()->qry('INSERT INTO ::profiler_completion_reputation %m', $insCols);
 
-        CLI::write(' ..reputation');
+        CLI::write(' ..reputation', Log::LEVEL_INFO, tmpRow: true);
 
 
         // known titles //
@@ -764,7 +760,7 @@ class Profiler
         if ($indizes = Util::indexBitBlob($char['knownTitles']))
             DB::Aowow()->qry('INSERT INTO ::profiler_completion_titles SELECT %i, `id` FROM ::titles WHERE `bitIdx` IN %in', $profileId, $indizes);
 
-        CLI::write(' ..titles');
+        CLI::write(' ..titles', Log::LEVEL_INFO, tmpRow: true);
 
 
         // achievements //
@@ -782,7 +778,7 @@ class Profiler
             $data['achievementpoints'] = DB::Aowow()->selectCell('SELECT SUM(`points`) FROM ::achievement WHERE `id` IN %in AND (`flags` & %i) = 0', array_column($achievements, 'achievement'), ACHIEVEMENT_FLAG_COUNTER) ?? 0;
         }
 
-        CLI::write(' ..achievements');
+        CLI::write(' ..achievements', Log::LEVEL_INFO, tmpRow: true);
 
 
         // raid progression //
@@ -801,7 +797,7 @@ class Profiler
             ));
         }
 
-        CLI::write(' ..raid progression');
+        CLI::write(' ..raid progression', Log::LEVEL_INFO, tmpRow: true);
 
 
         // known spells //
@@ -830,7 +826,7 @@ class Profiler
                 $cl->toMask()
             );
 
-        CLI::write(' ..known spells (vanity pets & mounts)');
+        CLI::write(' ..known spells (vanity pets & mounts)', Log::LEVEL_INFO, tmpRow: true);
 
 
         /****************/
@@ -858,7 +854,7 @@ class Profiler
             $data['guildRank'] = $guild['rank'];
         }
 
-        CLI::write(' ..basic guild data');
+        CLI::write(' ..basic guild data', Log::LEVEL_INFO, tmpRow: true);
 
 
         // arena teams
@@ -903,7 +899,7 @@ class Profiler
             DB::Aowow()->qry('INSERT INTO ::profiler_arena_team_member %v ON DUPLICATE KEY UPDATE %a', $member, array_slice($member, 2));
         }
 
-        CLI::write(' ..associated arena teams');
+        CLI::write(' ..associated arena teams', Log::LEVEL_INFO, tmpRow: true);
 
         /*********************/
         /* mark char as done */
@@ -927,8 +923,7 @@ class Profiler
         // reminder: this query should not fail: a placeholder entry is created as soon as a guild listview is created or guild detail page is called
         $guildId = DB::Aowow()->selectCell('SELECT `id` FROM ::profiler_guild WHERE `realm` = %i AND `realmGUID` = %i', $realmId, $guild['guildId']);
 
-        CLI::write('fetching guild #'.$guildGuid.' from realm #'.$realmId);
-        CLI::write('writing...');
+        CLI::write('fetching guild #'.$guildGuid.' from realm #'.$realmId, Log::LEVEL_INFO);
 
 
         /**************/
@@ -946,7 +941,7 @@ class Profiler
             foreach ($ranks as $r)                          // at most 10 per guild. don't bother setting up a multi-insert (%m)
                 DB::Aowow()->qry('INSERT INTO ::profiler_guild_rank %v', $r);
 
-        CLI::write(' ..guild data');
+        CLI::write(' ..guild data', Log::LEVEL_INFO, tmpRow: true);
 
 
         /***************/
@@ -967,7 +962,7 @@ class Profiler
 
         $members->initializeLocalEntries();
 
-        CLI::write(' ..guild members');
+        CLI::write(' ..guild members', Log::LEVEL_INFO, tmpRow: true);
 
 
         /*********************/
@@ -991,8 +986,7 @@ class Profiler
         // reminder: this query should not fail: a placeholder entry is created as soon as a team listview is created or team detail page is called
         $teamId = DB::Aowow()->selectCell('SELECT `id` FROM ::profiler_arena_team WHERE `realm` = %i AND `realmGUID` = %i', $realmId, $team['arenaTeamId']);
 
-        CLI::write('fetching arena team #'.$teamGuid.' from realm #'.$realmId);
-        CLI::write('writing...');
+        CLI::write('fetching arena team #'.$teamGuid.' from realm #'.$realmId, Log::LEVEL_INFO);
 
 
         /*************/
@@ -1005,7 +999,7 @@ class Profiler
 
         DB::Aowow()->qry('UPDATE ::profiler_arena_team SET %a WHERE `realm` = %i AND `realmGUID` = %i', $team, $realmId, $teamGuid);
 
-        CLI::write(' ..team data');
+        CLI::write(' ..team data', Log::LEVEL_INFO, tmpRow: true);
 
 
         /***************/
@@ -1063,7 +1057,7 @@ class Profiler
         foreach ($members as $m)                            // at most 10 per team (5x2) don't bother setting up multi-insert (%m)
             DB::Aowow()->qry('INSERT INTO ::profiler_arena_team_member %v', $m);
 
-        CLI::write(' ..team members');
+        CLI::write(' ..team members', Log::LEVEL_INFO, tmpRow: true);
 
 
         /*********************/

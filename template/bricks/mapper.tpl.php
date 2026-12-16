@@ -90,12 +90,23 @@ if ([$mapper, $mapperData, $som, $foundIn] = $this->map):
 <?php endif;
       if ($this->user::isInGroup(U_GROUP_MODERATOR)): ?>
 
-                function spawnposfix(type, typeguid, area, floor)
+                function spawnposfix(type, typeguid, area, floor, withRange)
                 {
+                    let range = withRange ? prompt('Range units (max. 1000)', 100) : undefined;
+
+                    // hit cancel on prompt()
+                    if (range === null || range === "")
+                        return;
+
+                    let data = { type: type, guid: typeguid, area : area, floor: floor};
+
+                    if (range !== undefined && (range = parseInt(range)) && range > 0)
+                        data.range = Math.min(range, 1000);
+
                     $.ajax({
                         type: 'GET',
                         url: '?admin=spawn-override',
-                        data: { type: type, guid: typeguid, area : area, floor: floor },
+                        data: data,
                         dataType: 'json',
                         success: function (rsp)
                         {

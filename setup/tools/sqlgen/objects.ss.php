@@ -76,7 +76,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
         $i = 0;
         while ($objects = DB::World()->selectAssoc($baseQuery, CLISetup::SQL_BATCH * $i, CLISetup::SQL_BATCH))
         {
-            CLI::write(' * batch #' . ++$i . ' (' . count($objects) . ')', CLI::LOG_BLANK, true, true);
+            CLI::write(' * batch #' . ++$i . ' (' . count($objects) . ')', Log::LEVEL_ALWAYS, true, true);
 
             foreach ($objects as $object)
                 DB::Aowow()->qry('INSERT INTO ::objects VALUES %l', $object);

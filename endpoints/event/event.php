@@ -292,7 +292,7 @@ class EventBaseResponse extends TemplateResponse implements ICache
         if ($rel = DB::World()->selectCol('SELECT IF(`eventEntry` = `prerequisite_event`, NULL, IF(`eventEntry` = %i, `prerequisite_event`, -`eventEntry`)) FROM game_event_prerequisite WHERE `prerequisite_event` = %i OR `eventEntry` = %i', $this->typeId, $this->typeId, $this->typeId))
         {
             if (array_filter($rel, fn($x) => $x === null))
-                trigger_error('game_event_prerequisite: this event has itself as prerequisite', E_USER_WARNING);
+                Log::info('this event has itself as prerequisite');
 
             if ($seeAlso = array_filter($rel, fn($x) => $x > 0))
             {

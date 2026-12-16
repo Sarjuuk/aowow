@@ -146,7 +146,7 @@ class ProfileSaveResponse extends TextResponse
             {
                 if (!$itemData)
                 {
-                    trigger_error('ProfileSaveResponse::generate - skipping malformed inventory definition for slot #'.$slot.': '.Util::toString($itemData), E_USER_NOTICE);
+                    Log::info('skipping malformed inventory definition for slot', $slot, $itemData);
                     continue;
                 }
 

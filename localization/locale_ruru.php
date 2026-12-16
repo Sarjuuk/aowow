@@ -1829,6 +1829,8 @@ $lang = array(
         '_seeMore'      => "[See more]",
         '_rankRange'    => "Ранг:&nbsp;%d&nbsp;-&nbsp;%d",
         '_showXmore'    => "Показать на %d больше",
+        '_auraProc'     => "Вероятность срабатывания ауры",
+        '_maxTargets'   => "Максимальное количество целей", // %d - По-умолчанию
         'chanceToBlock' => "Вероятность блокирования: %.2f%%",
         'chanceToCrit'  => "Критический удар: %.2f%%",
         'chanceToDodge' => "Вероятность уклонения: %.2f%%",
@@ -2001,12 +2003,17 @@ $lang = array(
         'summonControl' => ['[Uncontrolled]', "Стражи", "Питомец", "Подчинённый", '[Possessed Vehicle]', '[Uncontrolled Vehicle]'],
         'summonSlot'    => ["Питомец", "Тотем огня", "Тотем земли", "Тотем воды", "Тотем воздуха", "Спутник", "Задание"],
         'unkEffect'     => 'Unknown Effect (%1$d)',
-        // AuraStateType, as checked by SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE; labels are English in all locales
         'auraStates'    => array(
-             1 => "Dodged, parried or blocked",     2 => "Health below 20%",               3 => "Berserking",                     4 => "Frozen",
-             5 => "Judgement",                      7 => "Hunter parry",                  10 => "Victory Rush",                  12 => "Faerie Fire",
-            13 => "Health below 35%",              14 => "Immolate (Conflagrate)",        15 => "Rejuvenation / Regrowth (Swiftmend)", 16 => "Deadly Poison",
-            17 => "Enraged",                       18 => "Bleeding",                      23 => "Health above 75%"
+             1 => "Уклонение, парирование или блок",                                             2 => "Здоровье ниже 20%",
+             3 => "Берсерк",                                                                     4 => "Замороженный",
+             5 => "Правосудие",                                                                  7 => "Парировано",
+             8 => "UNK-8",                                                                      10 => "Победный раж",
+            11 => "UNK-11",                                                                     12 => "Волшебный огонь",
+            13 => "Здоровье ниже 35%",                                                          14 => "Жертвенный огонь (Поджигание)",
+            15 => "Омоложение / Восстановление (Быстрое восстановление)",                       16 => "Смертельный яд",
+            17 => "Исступление",                                                                18 => "Кровоточащий",
+            19 => "Механика босса A",                                                           20 => "UNK-20",
+            22 => "Механика босса B",                                                           23 => "Здоровье выше 75%"
         ),
         'destructibleState' => ["Цело", "Повреждено", "Разрушено", "Восстанавливается"], // GameObjectDestructibleState
         'effects'       => array(

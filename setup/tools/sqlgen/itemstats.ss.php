@@ -128,7 +128,7 @@ CLISetup::registerSetup("sql", new class extends SetupScript
                 if ($items->error)
                     break;
 
-                CLI::write('[stats] * '.$name.' batch #' . ++$i . ' (' . count($items->getFoundIDs()) . ')', CLI::LOG_BLANK, true, true);
+                CLI::write('[stats] * '.$name.' batch #' . ++$i . ' (' . count($items->getFoundIDs()) . ')', Log::LEVEL_ALWAYS, true, true);
 
                 $offset = max($items->getFoundIDs());
 

@@ -142,7 +142,7 @@ class RemoteGuildList extends GuildList
         // select DB by realm
         if (!$this->selectRealms($miscData))
         {
-            trigger_error('RemoteGuildList::__construct - cannot access any realm.', E_USER_WARNING);
+            Log::warn('cannot access any realm.');
             return;
         }
 
@@ -170,7 +170,7 @@ class RemoteGuildList extends GuildList
             }
             else
             {
-                trigger_error('guild #'.$guid.' belongs to nonexistent realm #'.$r, E_USER_WARNING);
+                Log::info('guild #'.$guid.' belongs to nonexistent realm #'.$r);
                 unset($this->templates[$guid]);
                 continue;
             }
@@ -178,7 +178,7 @@ class RemoteGuildList extends GuildList
             // empty name
             if (!$curTpl['name'])
             {
-                trigger_error('guild #'.$guid.' on realm #'.$r.' has empty name.', E_USER_WARNING);
+                Log::info('guild #'.$guid.' on realm #'.$r.' has empty name.');
                 unset($this->templates[$guid]);
                 continue;
             }
@@ -263,7 +263,7 @@ class LocalGuildList extends GuildList
 
         if (!$realms)
         {
-            trigger_error('LocalGuildList::__construct - cannot access any realm.', E_USER_WARNING);
+            Log::warn('cannot access any realm.');
             return;
         }
 

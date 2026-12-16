@@ -1829,6 +1829,8 @@ $lang = array(
         '_seeMore'      => "See more",
         '_rankRange'    => "Rank:&nbsp;%d&nbsp;-&nbsp;%d",
         '_showXmore'    => "Show %d More",
+        '_auraProc'     => "Aura proc chance",
+        '_maxTargets'   => "Max targets",                   // "%d - Default" - not sure when it's not 'default'..?
         'chanceToBlock' => "%.2f%% chance to block",        // CHANCE_TO_BLOCK
         'chanceToCrit'  => "%.2f%% chance to crit",         // CHANCE_TO_CRIT
         'chanceToDodge' => "%.2f%% chance to dodge",        // CHANCE_TO_DODGE
@@ -2001,12 +2003,17 @@ $lang = array(
         'summonControl' => ["Uncontrolled", "Guardian", "Pet", "Possessed", "Possessed Vehicle", "Uncontrolled Vehicle"],
         'summonSlot'    => ["Pet", "Fire Totem", "Earth Totem", "Water Totem", "Air Totem", "Non-combat Pet", "Quest"],
         'unkEffect'     => 'Unknown Effect (%1$d)',
-        // AuraStateType, as checked by SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE; labels are English in all locales
         'auraStates'    => array(
-             1 => "Dodged, parried or blocked",     2 => "Health below 20%",               3 => "Berserking",                     4 => "Frozen",
-             5 => "Judgement",                      7 => "Hunter parry",                  10 => "Victory Rush",                  12 => "Faerie Fire",
-            13 => "Health below 35%",              14 => "Immolate (Conflagrate)",        15 => "Rejuvenation / Regrowth (Swiftmend)", 16 => "Deadly Poison",
-            17 => "Enraged",                       18 => "Bleeding",                      23 => "Health above 75%"
+             1 => "Dodged, parried or blocked",                                                  2 => "Health below 20%",
+             3 => "Berserking",                                                                  4 => "Polymorphed",
+             5 => "Judgement",                                                                   7 => "Hunter parry",
+             8 => "UNK-8", /* Test spells only */                                               10 => "Victory Rush",
+            11 => "UNK-11", /* Maelstrom Ready! */                                              12 => "Faerie Fire",
+            13 => "Health below 35%",                                                           14 => "Immolate (Conflagrate)",
+            15 => "Rejuvenation / Regrowth (Swiftmend)",                                        16 => "Deadly Poison",
+            17 => "Enraged",                                                                    18 => "Bleeding",
+            19 => "Boss Mechanic A",                                                            20 => "UNK-20", /* Durability Loss 10% */
+            22 => "Boss Mechanic B",                                                            23 => "Health above 75%"
         ),
         'destructibleState' => ["Intact", "Damaged", "Destroyed", "Rebuilding"], // GameObjectDestructibleState
         'effects'       => array(

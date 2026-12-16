@@ -33,11 +33,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
             {
                 if (!imagejpeg($tex, $outFile))
                 {
-                    CLI::write('[talenticons] - '.CLI::bold($outFile.'.jpg').' could not be written', CLI::LOG_ERROR);
+                    CLI::write('[talenticons] - '.CLI::bold($outFile.'.jpg').' could not be written', Log::LEVEL_ERROR);
                     $this->success = false;
                 }
                 else
-                    CLI::write('[talenticons] created file '.CLI::bold($outFile), CLI::LOG_OK, true, true);
+                    CLI::write('[talenticons] created file '.CLI::bold($outFile), Log::LEVEL_OK, true, true);
             }
             else
                 $this->success = false;
@@ -60,11 +60,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 {
                     if (!imagejpeg($tex, $outFile))
                     {
-                        CLI::write('[talenticons] - '.CLI::bold($outFile.'.jpg').' could not be written', CLI::LOG_ERROR);
+                        CLI::write('[talenticons] - '.CLI::bold($outFile.'.jpg').' could not be written', Log::LEVEL_ERROR);
                         $this->success = false;
                     }
                     else
-                        CLI::write('[talenticons] created file '.CLI::bold($outFile), CLI::LOG_OK, true, true);
+                        CLI::write('[talenticons] created file '.CLI::bold($outFile), Log::LEVEL_OK, true, true);
                 }
                 else
                     $this->success = false;
@@ -88,14 +88,14 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         if (empty($icons))
         {
-            CLI::write('[talenticons] - query for '.$ttField.': '.$searchMask.' on idx: '.$tabIdx.' returned empty', CLI::LOG_ERROR);
+            CLI::write('[talenticons] - query for '.$ttField.': '.$searchMask.' on idx: '.$tabIdx.' returned empty', Log::LEVEL_ERROR);
             return null;
         }
 
         $res = imageCreateTrueColor(count($icons) * ICON_SIZE_MEDIUM, 2 * ICON_SIZE_MEDIUM);
         if (!$res)
         {
-            CLI::write('[talenticons] - image resource not created', CLI::LOG_ERROR);
+            CLI::write('[talenticons] - image resource not created', Log::LEVEL_ERROR);
             return null;
         }
 
@@ -104,7 +104,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             $imgFile = 'static/images/wow/icons/medium/'.strtolower($icons[$i]).'.jpg';
             if (!file_exists($imgFile))
             {
-                CLI::write('[talenticons] - raw image '.CLI::bold($imgFile). ' not found', CLI::LOG_ERROR);
+                CLI::write('[talenticons] - raw image '.CLI::bold($imgFile). ' not found', Log::LEVEL_ERROR);
                 return null;
             }
 

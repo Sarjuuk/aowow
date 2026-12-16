@@ -63,9 +63,9 @@ class Lang
             return;
 
         if (!file_exists('localization/locale_'.$loc->json().'.php'))
-            die('File for locale '.$loc->name.' not found.');
-        else
-            require 'localization/locale_'.$loc->json().'.php';
+            throw new \Exception('File for locale '.$loc->name.' not found.');
+
+        require 'localization/locale_'.$loc->json().'.php';
 
         foreach ($lang as $k => $v)
             self::$$k = $v;
@@ -98,9 +98,9 @@ class Lang
         if (($x = self::exist($prop, ...$args)) !== null)
             return self::vspf($x, $vspfArgs);
 
-        $dbt  = debug_backtrace()[0];
+        $dbt  = current(debug_backtrace(limit: 1));
         $file = explode(DIRECTORY_SEPARATOR, $dbt['file']);
-        trigger_error('Lang - undefined property Lang::$'.$prop.'[\''.implode('\'][\'', $args).'\'], called in '.array_pop($file).':'.$dbt['line'], E_USER_WARNING);
+        Log::warn('undefined property Lang::$'.$prop, $args, ', called in '.array_pop($file).':'.$dbt['line']);
 
         return null;
     }
@@ -234,14 +234,14 @@ class Lang
 
         if (!isset(self::$$prop))
         {
-            trigger_error('Lang::sort - tried to use undefined property Lang::$'.$prop, E_USER_WARNING);
+            Log::warn('tried to use undefined property Lang::$'.$prop);
             return;
         }
 
         $var = &self::$$prop;
         if (!isset($var[$group]))
         {
-            trigger_error('Lang::sort - tried to use undefined property Lang::$'.$prop.'[\''.$group.'\']', E_USER_WARNING);
+            Log::warn("tried to use undefined property Lang::$".$prop."['".$group."']");
             return;
         }
 
@@ -408,13 +408,14 @@ class Lang
             foreach (self::spell('subClassMasks') as $m => $str)
                 if ($mask == $m)
                     return $str;
+
+            $strs = self::spell($class == ITEM_CLASS_ARMOR ? 'armorSubClass' : 'weaponSubClass');
         }
 
         if ($class == ITEM_CLASS_MISC)                      // yeah hardcoded.. sue me!
             return self::spell('cat', -5, 0);
 
-        $strs = self::spell($class == ITEM_CLASS_ARMOR ? 'armorSubClass' : 'weaponSubClass');
-        $tmp  = array_intersect_key($strs, Util::mask2bits($mask));
+        $tmp = array_filter(array_intersect_key($strs ?? self::item('subClass', $class, 1), Util::mask2bits($mask)));
 
         if (!$tmp && $class == ITEM_CLASS_ARMOR)
             return self::spell('cat', -11, 1, 8);
@@ -572,7 +573,7 @@ class Lang
             $ref = &self::$$prop[$src];
         else
         {
-            trigger_error('Lang::formatTime - tried to access undefined property Lang::$'.$prop, E_USER_WARNING);
+            Log::warn('tried to access undefined property Lang::$'.$prop);
             return '';
         }
 

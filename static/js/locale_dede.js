@@ -1741,6 +1741,13 @@ var g_quest_types = {
     89: 'Schlachtzug (25)'
 };
 
+var g_quest_indicators = {
+    1: 'Kategorie',
+    2: 'Startet Quests',
+    3: 'Beendet Quests',
+    4: 'Ziele'
+};
+
 var g_sides = {
     1: 'Allianz',
     2: 'Horde',
@@ -2811,6 +2818,7 @@ var LANG = {
 
     lvzone_xman: "$1-Mann",
     lvzone_xvx:  "$1v$2",
+    lvzone_partof: "Teil von", // aowow - custom
 
     lvpet_exotic: "Exotisch",
 

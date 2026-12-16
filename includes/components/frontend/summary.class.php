@@ -28,13 +28,13 @@ class Summary implements \JsonSerializable
             if (property_exists($this, $k))
                 $this->$k = $v;
             else
-                trigger_error(self::class.'::__construct - unrecognized option: ' . $k);
+                Log::warn('unrecognized option:', $k);
         }
 
         if (!$this->template)
-            trigger_error(self::class.'::__construct - initialized without template', E_USER_WARNING);
+            Log::warn('initialized without template');
         if (!$this->id)
-            trigger_error(self::class.'::__construct - initialized without HTMLNode#id to reference', E_USER_WARNING);
+            Log::warn('initialized without HTMLNode#id to reference');
     }
 
     public function &iterate() : \Generator
