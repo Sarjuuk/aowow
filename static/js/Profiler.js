@@ -4588,7 +4588,7 @@ function ProfilerInventory(_parent) {
                 }
 
                 var w = $WH.ge(_swfModel.id);
-                if (!w) {
+                if (!w || ModelViewer.showCharacter) {           // a canvas does not cover the tooltip
                     return
                 }
 
@@ -4628,6 +4628,28 @@ function ProfilerInventory(_parent) {
                 _mvInited = true;
             }
 
+            return;
+        }
+
+        // aowow - custom: WebGL viewer, set by js/modelviewer3d.js if MODELVIEWER_3D is enabled
+        if (ModelViewer.showCharacter) {
+            var equip = [];
+            for (var i = 0, len = _data.length; i < len; ++i) {
+                var item = g_items[_getSlotItem(i)[0]];
+                if (!_data[i].nomodel && item) {
+                    equip.push([(i == 16 || i == 17) && item.jsonequip.slotbak != 14 ? _data[i].itemslots[0] : item.jsonequip.slotbak, item.jsonequip.displayid]);
+                }
+            }
+
+            ModelViewer.showCharacter(_swfModel, {
+                race:  parseInt(_profile.race),
+                sex:   parseInt(_profile.gender),
+                cls:   parseInt(_profile.classs),
+                look:  [_profile.skincolor, _profile.facetype, _profile.hairstyle, _profile.haircolor, _profile.features],
+                equip: equip
+            });
+
+            _mvInited = true;
             return;
         }
 
