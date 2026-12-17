@@ -21,11 +21,11 @@ if (!CLI)
  *   static/modelviewer/models/npc/<CreatureDisplayInfo.ID>.json
  *   static/modelviewer/models/object/<GameObjectDisplayInfo.ID>.json
  *   static/modelviewer/models/item/<ItemDisplayInfo.ID>.json     own model (weapons, helmets, ...) and/or what it looks like worn (body textures, geosets, cape)
- *   static/modelviewer/models/character/<race>-<gender>.json     naked playable characters; the JS composites worn items onto their skin
- *   static/modelviewer/models/mesh/<model path>.json      geometry of the highest LOD (.skin 00), bind pose
+ *   static/modelviewer/models/character/<race>-<gender>.json     playable characters with all their skins, faces, hair styles and facial features; the JS composites worn items onto their skin
+ *   static/modelviewer/models/mesh/<model path>.json      geometry of the highest LOD (.skin 00), bones with one idle animation, attachment points
  *   static/modelviewer/textures2/<texture path>.png
  *
- * WMO gameobjects (large buildings, ships) are not converted. Helmets use the human male model.
+ * WMO gameobjects (large buildings, ships), particles and ribbons are not converted. Helmets on their own use the human male model.
  */
 
 CLISetup::registerSetup("build", new class extends SetupScript
@@ -34,7 +34,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         'modelviewer' => [[], CLISetup::ARGV_PARAM, 'Convert creature, gameobject and item models from the client data for the 3D viewer (config: MODELVIEWER_3D). Runs only when named explicitly.']
     );
 
-    protected array $dbcSourceFiles = ['creaturedisplayinfo', 'creaturedisplayinfoextra', 'creaturemodeldata', 'gameobjectdisplayinfo', 'itemdisplayinfo', 'charsections', 'charhairgeosets', 'characterfacialhairstyles'];
+    protected array $dbcSourceFiles = ['creaturedisplayinfo', 'creaturedisplayinfoextra', 'creaturemodeldata', 'gameobjectdisplayinfo', 'itemdisplayinfo', 'charsections', 'charhairgeosets', 'characterfacialhairstyles', 'helmetgeosetvisdata'];
 
     public bool $isOptional = true;
 
@@ -54,9 +54,8 @@ CLISetup::registerSetup("build", new class extends SetupScript
     private const int TEX_BODY      = 1;
     private const int TEX_ITEM      = 2;
     private const int TEX_HAIR      = 6;
+    private const int TEX_FUR       = 8;
     private const int TEX_MONSTER_1 = 11;
-
-    private const int CHARSECTION_HAIR = 3;
 
     // ItemDisplayInfo texture1 to texture8, in this order, map to these Item/TextureComponents/ folders
     private const array BODY_REGIONS = ['ArmUpperTexture', 'ArmLowerTexture', 'HandTexture', 'TorsoUpperTexture', 'TorsoLowerTexture', 'LegUpperTexture', 'LegLowerTexture', 'FootTexture'];
@@ -67,10 +66,37 @@ CLISetup::registerSetup("build", new class extends SetupScript
     // CharSections.BaseSection
     private const int CHARSECTION_SKIN      = 0;
     private const int CHARSECTION_FACE      = 1;
+    private const int CHARSECTION_FACIAL    = 2;
+    private const int CHARSECTION_HAIR      = 3;
     private const int CHARSECTION_UNDERWEAR = 4;
 
     // Item/ObjectComponents/<dir>/: [dir, model file suffix]; helmets exist per race and gender
     private const array ITEM_MODEL_DIRS = [['Weapon', ''], ['Shield', ''], ['Head', '_HuM'], ['Shoulder', ''], ['Quiver', ''], ['Ammo', ''], ['Pouch', '']];
+
+    // file name suffix of helmets per ChrRaces.ID; every race and gender has its own model
+    private const array HELMET_RACES = [1 => 'Hu', 2 => 'Or', 3 => 'Dw', 4 => 'Ni', 5 => 'Sc', 6 => 'Ta', 7 => 'Gn', 8 => 'Tr', 9 => 'Go', 10 => 'Be', 11 => 'Dr'];
+
+    // CreatureDisplayInfoExtra.npcItemDisplay1 to 11 => inventory type
+    private const array NPC_ITEM_SLOTS = [INVTYPE_HEAD, INVTYPE_SHOULDERS, INVTYPE_BODY, INVTYPE_CHEST, INVTYPE_WAIST, INVTYPE_LEGS, INVTYPE_FEET, INVTYPE_WRISTS, INVTYPE_HANDS, INVTYPE_TABARD, INVTYPE_CLOAK];
+
+    // AnimationData.ID
+    private const int ANIM_STAND        = 0;
+    private const int ANIM_HANDS_CLOSED = 15;
+    private const int ANIM_CLOSED       = 147;              // doors and chests
+
+    private const int SEQ_EMBEDDED = 0x20;                  // keys are in the .m2, else in a separate .anim file
+    private const int SEQ_ALIAS    = 0x40;
+
+    // attachment points something can be put on: shield, hands, shoulders, head, sheaths on back and hips
+    private const array ATTACHMENTS = [0, 1, 2, 5, 6, 11, 26, 27, 28, 30, 31, 32, 33];
+
+    // key bone IDs of the fingers: [right hand, left hand]
+    private const array FINGER_BONES = [[8, 9, 10, 11, 12], [13, 14, 15, 16, 17]];
+
+    private const array QUAT_NEUTRAL = [0x7FFF, 0x7FFF, 0x7FFF, 0xFFFF];        // no rotation, as packed in the .m2
+
+    // bone flags: follows the camera
+    private const int BONE_BILLBOARD = 0x48;
 
     private array $meshDone  = [];                          // meshKey => bool
     private array $texDone   = [];                          // texKey => bool
@@ -98,19 +124,32 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         $this->force = (bool)CLISetup::getOpt('force');
 
-        $hairTex = $hairGeo = $facialGeo = [];
+        $hairTex = $hairGeo = $facialGeo = $furTex = [];
         foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationIndex`, `colorIndex`, `texture1` FROM dbc_charsections WHERE `baseSection` = %i AND `texture1` IS NOT NULL ORDER BY `id`', self::CHARSECTION_HAIR) ?: [] as $cs)
             $hairTex[$cs['raceId']][$cs['sexId']][$cs['variationIndex']][$cs['colorIndex']] = $cs['texture1'];
 
-        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geosetId` FROM dbc_charhairgeosets ORDER BY `id`') ?: [] as $chg)
-            $hairGeo[$chg['raceId']][$chg['sexId']][$chg['variationId']] = $chg['geosetId'];
+        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `colorIndex`, `texture2` FROM dbc_charsections WHERE `baseSection` = %i AND `texture2` IS NOT NULL ORDER BY `id`', self::CHARSECTION_SKIN) ?: [] as $cs)
+            $furTex[$cs['raceId']][$cs['sexId']][$cs['colorIndex']] = $cs['texture2'];
 
-        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geoset1`, `geoset2`, `geoset3` FROM dbc_characterfacialhairstyles') ?: [] as $cfhs)
-            $facialGeo[$cfhs['raceId']][$cfhs['sexId']][$cfhs['variationId']] = [100 + $cfhs['geoset1'], 300 + $cfhs['geoset2'], 200 + $cfhs['geoset3']];
+        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geosetId` FROM dbc_charhairgeosets ORDER BY `id`') ?: [] as $chg)
+            $hairGeo[$chg['raceId']][$chg['sexId']][$chg['variationId']] = $chg['geosetId'] ?: 1;
+
+        // geoset5 is the eye glow of night elves, blood elves and undead
+        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geoset1`, `geoset2`, `geoset3`, `geoset5` FROM dbc_characterfacialhairstyles') ?: [] as $cfhs)
+            $facialGeo[$cfhs['raceId']][$cfhs['sexId']][$cfhs['variationId']] = [100 + $cfhs['geoset1'], 300 + $cfhs['geoset2'], 200 + $cfhs['geoset3'], 1700 + max(0, $cfhs['geoset5'])];
+
+        $itemDisplays = DB::Aowow()->selectAssoc(
+           'SELECT `id` AS ARRAY_KEY, `leftModelName`, `rightModelName`, `leftModelTexture`, `rightModelTexture`, `geosetGroup1`, `geosetGroup2`, `geosetGroup3`, `helmetGeosetVisId1`, `helmetGeosetVisId2`,
+                   `texture1`, `texture2`, `texture3`, `texture4`, `texture5`, `texture6`, `texture7`, `texture8`
+            FROM   dbc_itemdisplayinfo
+            ORDER BY `id`'
+        ) ?: [];
 
         $creatureDisplays = DB::Aowow()->selectAssoc(
            'SELECT    cdi.`id` AS ARRAY_KEY, cmd.`modelName`, cdi.`creatureModelScale`, cdi.`skin1`, cdi.`skin2`, cdi.`skin3`,
-                      cdie.`id` AS "extraId", cdie.`displayRaceId`, cdie.`displaySexId`, cdie.`hairStyleId`, cdie.`hairColorId`, cdie.`facialHairId`, cdie.`textureString`
+                      cdie.`id` AS "extraId", cdie.`displayRaceId`, cdie.`displaySexId`, cdie.`skinId`, cdie.`faceId`, cdie.`hairStyleId`, cdie.`hairColorId`, cdie.`facialHairId`, cdie.`textureString`,
+                      cdie.`npcItemDisplay1`, cdie.`npcItemDisplay2`, cdie.`npcItemDisplay3`, cdie.`npcItemDisplay4`, cdie.`npcItemDisplay5`, cdie.`npcItemDisplay6`,
+                      cdie.`npcItemDisplay7`, cdie.`npcItemDisplay8`, cdie.`npcItemDisplay9`, cdie.`npcItemDisplay10`, cdie.`npcItemDisplay11`
             FROM      dbc_creaturedisplayinfo cdi
             LEFT JOIN dbc_creaturemodeldata cmd ON cmd.`id` = cdi.`modelId`
             LEFT JOIN dbc_creaturedisplayinfoextra cdie ON cdie.`id` = cdi.`extraInfoId`
@@ -142,15 +181,36 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 if ($cd['textureString'] && ($t = $this->convertTexture('Textures/BakedNpcTextures/'.$cd['textureString'])))
                     $tex[self::TEX_BODY] = $t;
 
-                if (($h = $hairTex[$race][$sex][$hairStyle][$cd['hairColorId']] ?? null) && ($t = $this->convertTexture($h)))
+                // bald styles have no texture, but beards are drawn with it too. Use the one of another style with the same color then
+                $h = $hairTex[$race][$sex][$hairStyle][$cd['hairColorId']] ?? array_find(array_column($hairTex[$race][$sex] ?? [], $cd['hairColorId']), fn($x) => !!$x);
+                if ($h && ($t = $this->convertTexture($h)))
                     $tex[self::TEX_HAIR] = $t;
+
+                if (($f = $furTex[$race][$sex][$cd['skinId']] ?? null) && ($t = $this->convertTexture($f)))
+                    $tex[self::TEX_FUR] = $t;
 
                 $geo = array_merge([0, $hairGeo[$race][$sex][$hairStyle] ?? 1], $facialGeo[$race][$sex][$cd['facialHairId']] ?? [101, 301, 201]);
             }
 
             $out = ['mesh' => $mesh, 'tex' => (object)$tex, 'scale' => round($cd['creatureModelScale'], 3)];
             if ($geo !== null)
+            {
                 $out['geosets'] = array_values(array_unique($geo));
+                $out['race']    = $race;
+                $out['sex']     = $sex;
+
+                // the body textures of the items are baked into the NPC's own texture. Without one it is put together like a player character
+                if (!isset($tex[self::TEX_BODY]) && isset(self::CHAR_RACES[$race]))
+                    $out['look'] = [$cd['skinId'], $cd['faceId'], $hairStyle, $cd['hairColorId'], $cd['facialHairId']];
+
+                foreach (self::NPC_ITEM_SLOTS as $i => $slot)
+                {
+                    $itemId = $cd['npcItemDisplay'.($i + 1)];
+                    $idi    = $itemDisplays[$itemId] ?? null;
+                    if ($idi && (isset($out['look']) || $slot == INVTYPE_TABARD || $idi['geosetGroup1'] || $idi['geosetGroup2'] || $idi['geosetGroup3'] || $idi['leftModelName'] || $idi['rightModelName'] || $idi['leftModelTexture']))
+                        $out['worn'][] = [$slot, $itemId];
+                }
+            }
 
             if ($this->writeJson(self::DEST.'models/npc/'.$id.'.json', $out))
                 $nOk++;
@@ -176,16 +236,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
         }
         CLI::write('[modelviewer] gameobject displays: '.$nOk.' written, '.$nSkip.' without model data or WMO', Log::LEVEL_OK);
 
-        $this->convertCharacters($hairGeo);
+        $this->convertCharacters($hairGeo, $facialGeo);
+
+        $helmetVis = DB::Aowow()->selectAssoc('SELECT `id` AS ARRAY_KEY, `hideGeoset1`, `hideGeoset2`, `hideGeoset3`, `hideGeoset4`, `hideGeoset5` FROM dbc_helmetgeosetvisdata') ?: [];
 
         $nOk = $nSkip = 0;
-        $itemDisplays = DB::Aowow()->selectAssoc(
-           'SELECT `id` AS ARRAY_KEY, `leftModelName`, `rightModelName`, `leftModelTexture`, `rightModelTexture`, `geosetGroup1`, `geosetGroup2`, `geosetGroup3`,
-                   `texture1`, `texture2`, `texture3`, `texture4`, `texture5`, `texture6`, `texture7`, `texture8`
-            FROM   dbc_itemdisplayinfo
-            ORDER BY `id`'
-        ) ?: [];
-
         CLI::write('[modelviewer] converting '.count($itemDisplays).' item displays');
         foreach ($itemDisplays as $id => $idi)
         {
@@ -195,7 +250,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             [$model, $texture] = $idi['leftModelName'] ? [$idi['leftModelName'], $idi['leftModelTexture']] : [$idi['rightModelName'], $idi['rightModelTexture']];
             if ($model)
             {
-                $base = preg_replace('/\.(mdx|mdl|m2)$/i', '', $model);
+                $base = self::modelName($model);
                 foreach (self::ITEM_MODEL_DIRS as [$dir, $suffix])
                 {
                     if (!($mesh = $this->convertMesh('Item/ObjectComponents/'.$dir.'/'.$base.$suffix)))
@@ -206,6 +261,31 @@ CLISetup::registerSetup("build", new class extends SetupScript
                         $tex[self::TEX_ITEM] = $t;
 
                     $out += ['mesh' => $mesh, 'tex' => (object)$tex, 'scale' => 1];
+
+                    if ($dir == 'Shoulder' && $idi['leftModelName'] && $idi['rightModelName'] && ($right = $this->convertMesh('Item/ObjectComponents/Shoulder/'.self::modelName($idi['rightModelName']))))
+                    {
+                        $t = $idi['rightModelTexture'] ? $this->convertTexture(dirname($right).'/'.$idi['rightModelTexture']) : null;
+                        $out['right'] = ['mesh' => $right, 'tex' => (object)($t ? [self::TEX_ITEM => $t] : [])];
+                    }
+                    else if ($dir == 'Shoulder' && !$idi['leftModelName'])
+                        $out['right'] = true;               // the only model is for the right shoulder
+
+                    if ($dir == 'Head')
+                    {
+                        foreach (self::HELMET_RACES as $race => $code)
+                            foreach (['M', 'F'] as $sex => $g)
+                                if ($helmet = $this->convertMesh('Item/ObjectComponents/Head/'.$base.'_'.$code.$g))
+                                    $out['head'][$race.'-'.$sex] = $helmet;
+
+                        // per gender: race masks for hair, the three facial hair groups and ears
+                        foreach ([$idi['helmetGeosetVisId1'], $idi['helmetGeosetVisId2']] as $sex => $visId)
+                            if ($vis = $helmetVis[$visId] ?? null)
+                                $out['hide'][$sex] = array_values($vis);
+
+                        if (isset($out['hide']))
+                            $out['hide'] = (object)$out['hide'];
+                    }
+
                     break;
                 }
             }
@@ -233,8 +313,9 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             $cape = (!$model && $idi['leftModelTexture']) ? $this->convertTexture('Item/ObjectComponents/Cape/'.$idi['leftModelTexture']) : null;
 
-            if ($regions || $cape)
-                $out['wear'] = ['regions' => (object)$regions, 'geosets' => [$idi['geosetGroup1'], $idi['geosetGroup2'], $idi['geosetGroup3']], 'cape' => $cape];
+            $geosets = [$idi['geosetGroup1'], $idi['geosetGroup2'], $idi['geosetGroup3']];
+            if ($regions || $cape || array_filter($geosets))
+                $out['wear'] = ['regions' => (object)$regions, 'geosets' => $geosets, 'cape' => $cape];
 
             if (!$out)
             {
@@ -259,19 +340,14 @@ CLISetup::registerSetup("build", new class extends SetupScript
         return true;
     }
 
-    // naked character per playable race and gender with default skin, face, underwear and hair, to put worn items on
-    private function convertCharacters(array $hairGeo) : void
+    // playable races and genders with every look a character can have, to put worn items on
+    private function convertCharacters(array $hairGeo, array $facialGeo) : void
     {
         $sections = [];
-        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `baseSection`, `texture1`, `texture2`, `texture3` FROM dbc_charsections WHERE `variationIndex` = 0 AND `colorIndex` = 0 ORDER BY `id`') ?: [] as $cs)
-            $sections[$cs['raceId']][$cs['sexId']][$cs['baseSection']] ??= [$cs['texture1'], $cs['texture2'], $cs['texture3']];
+        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `baseSection`, `variationIndex`, `colorIndex`, `texture1`, `texture2`, `texture3` FROM dbc_charsections WHERE `raceId` IN %in ORDER BY `id`', array_keys(self::CHAR_RACES)) ?: [] as $cs)
+            $sections[$cs['raceId']][$cs['sexId']][$cs['baseSection']][$cs['variationIndex']][$cs['colorIndex']] ??= [$cs['texture1'], $cs['texture2'], $cs['texture3']];
 
-        // hair: first style that has a texture and a visible geoset
-        $hair = [];
-        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationIndex`, `texture1` FROM dbc_charsections WHERE `baseSection` = %i AND `colorIndex` = 0 AND `texture1` IS NOT NULL ORDER BY `variationIndex`', self::CHARSECTION_HAIR) ?: [] as $cs)
-            if ($geoset = $hairGeo[$cs['raceId']][$cs['sexId']][$cs['variationIndex']] ?? 0)
-                $hair[$cs['raceId']][$cs['sexId']] ??= [$cs['texture1'], $geoset];
-
+        $tex = fn(?string $f) : ?string => $f ? $this->convertTexture($f) : null;
         $nOk = 0;
         foreach (self::CHAR_RACES as $race => $folder)
         {
@@ -283,20 +359,37 @@ CLISetup::registerSetup("build", new class extends SetupScript
                     continue;
                 }
 
-                $tex = fn(?string $f) : ?string => $f ? $this->convertTexture($f) : null;
                 $s   = $sections[$race][$sex] ?? [];
+                $out = ['mesh' => $mesh, 'skins' => [], 'faces' => [], 'facial' => [], 'hair' => []];
 
-                $out = array(
-                    'mesh'      => $mesh,
-                    'skin'      => $tex($s[self::CHARSECTION_SKIN][0] ?? null),
-                    'fur'       => $tex($s[self::CHARSECTION_SKIN][1] ?? null),
-                    'faceLower' => $tex($s[self::CHARSECTION_FACE][0] ?? null),
-                    'faceUpper' => $tex($s[self::CHARSECTION_FACE][1] ?? null),
-                    'pelvis'    => $tex($s[self::CHARSECTION_UNDERWEAR][0] ?? null),
-                    'torso'     => $tex($s[self::CHARSECTION_UNDERWEAR][1] ?? null),
-                    'hair'      => $tex($hair[$race][$sex][0] ?? null),
-                    'geosets'   => [0, $hair[$race][$sex][1] ?? 1, 101, 201, 301]
-                );
+                // by color: skin, fur, underwear (pelvis, torso)
+                foreach ($s[self::CHARSECTION_SKIN][0] ?? [] as $color => $t)
+                {
+                    $u = $s[self::CHARSECTION_UNDERWEAR][0][$color] ?? [null, null];
+                    $out['skins'][$color] = [$tex($t[0]), $tex($t[1]), $tex($u[0]), $tex($u[1])];
+                }
+
+                // by style and skin color: lower and upper half of the face
+                foreach ($s[self::CHARSECTION_FACE] ?? [] as $style => $colors)
+                    foreach ($colors as $color => $t)
+                        $out['faces'][$style][$color] = [$tex($t[0]), $tex($t[1])];
+
+                // by style: geosets and, by hair color, lower and upper half of the face
+                foreach ($facialGeo[$race][$sex] ?? [] as $style => $geosets)
+                {
+                    $out['facial'][$style] = ['geosets' => $geosets, 'tex' => []];
+                    foreach ($s[self::CHARSECTION_FACIAL][$style] ?? [] as $color => $t)
+                        if ($t[0] || $t[1])
+                            $out['facial'][$style]['tex'][$color] = [$tex($t[0]), $tex($t[1])];
+                }
+
+                // by style: geoset and, by hair color, hair and the scalp on the lower and upper half of the face
+                foreach ($hairGeo[$race][$sex] ?? [] as $style => $geoset)
+                {
+                    $out['hair'][$style] = ['geoset' => $geoset, 'tex' => []];
+                    foreach ($s[self::CHARSECTION_HAIR][$style] ?? [] as $color => $t)
+                        $out['hair'][$style]['tex'][$color] = [$tex($t[0]), $tex($t[1]), $tex($t[2])];
+                }
 
                 if ($this->writeJson(self::DEST.'models/character/'.$race.'-'.$sex.'.json', $out))
                     $nOk++;
@@ -327,6 +420,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
         return strtolower(str_replace('\\', '/', $path));
     }
 
+    private static function modelName(string $file) : string
+    {
+        return preg_replace('/\.(mdx|mdl|m2)$/i', '', $file);
+    }
+
     /** @return ?string mesh key (lowercase model path without extension) */
     private function convertMesh(string $modelPath) : ?string
     {
@@ -355,7 +453,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         try
         {
-            $json = $this->parseMesh($m2, $skin);
+            $json = $this->parseMesh($m2, $skin, str_starts_with($key, 'world/') ? [self::ANIM_CLOSED, self::ANIM_STAND] : [self::ANIM_STAND]);
         }
         catch (\UnexpectedValueException $e)
         {
@@ -374,10 +472,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
     }
 
     /**
+     * @param int[] $idleAnims animations to look for, best first
      * @return ?array mesh data for the JSON file, null when the model has no usable geometry
      * @throws \UnexpectedValueException when a count or offset points outside the file
      */
-    private function parseMesh(string $m2, string $skin) : ?array
+    private function parseMesh(string $m2, string $skin, array $idleAnims) : ?array
     {
         $arr = fn(string $d, int $o) : array => array_values(self::unpackAt('V2', $d, $o, 8));
 
@@ -413,7 +512,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         if (!$nSV || !$nIdx)
             return null;
 
-        $pos = $nrm = $uv = [];
+        $pos = $nrm = $uv = $weights = $vBones = [];
         $min = [INF, INF, INF];
         $max = [-INF, -INF, -INF];
         foreach (self::unpackAt('v'.$nSV, $skin, $oSV, 2 * $nSV) as $vIdx)
@@ -422,16 +521,21 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 return null;
 
             // pos float[3], boneWeights uint8[4], boneIndices uint8[4], normal float[3], texCoords float[2][2]
-            $v = array_values(self::unpackAt('g3p/x8/g3n/g2t', $m2, $oVerts + $vIdx * 48, 48));
+            $v = array_values(self::unpackAt('g3p/C4w/C4b/g3n/g2t', $m2, $oVerts + $vIdx * 48, 48));
             for ($j = 0; $j < 3; $j++)
             {
                 $pos[] = round($v[$j], 4);
-                $nrm[] = round($v[3 + $j], 3);
+                $nrm[] = round($v[11 + $j], 3);
                 $min[$j] = min($min[$j], $v[$j]);
                 $max[$j] = max($max[$j], $v[$j]);
             }
-            $uv[] = round($v[6], 4);
-            $uv[] = round($v[7], 4);
+            $uv[] = round($v[14], 4);
+            $uv[] = round($v[15], 4);
+            for ($j = 3; $j < 7; $j++)
+            {
+                $weights[] = $v[$j];
+                $vBones[]  = $v[$j] ? $v[$j + 4] : 0;
+            }
         }
 
         $submeshes = [];
@@ -471,7 +575,173 @@ CLISetup::registerSetup("build", new class extends SetupScript
             'b'   => $batches,
             'tex' => $textures,
             'box' => [array_map(fn($x) => round($x, 3), $min), array_map(fn($x) => round($x, 3), $max)]
+        ) + $this->parseRig($m2, $idleAnims, $weights, $vBones);
+    }
+
+    /**
+     * Bones with the keys of one idle animation. Models that never move get no bones.
+     *
+     * @param int[] $weights 4 bone weights per vertex
+     * @param int[] $vBones  4 bone indices per vertex
+     * @return array [w:vertex weights, wb:vertex bones, bones:[[parent, flags, pivot, translation, rotation, scale]], len:ms, blend:ms, gs:[ms], grip:[right, left], att:[attachmentId => [bone, position]]]
+     * @throws \UnexpectedValueException when a count or offset points outside the file
+     */
+    private function parseRig(string $m2, array $idleAnims, array $weights, array $vBones) : array
+    {
+        $arr = fn(int $o) : array => array_values(self::unpackAt('V2', $m2, $o, 8));
+
+        [$nGlobal, $oGlobal] = $arr(0x14);
+        [$nSeq,    $oSeq]    = $arr(0x1C);
+        [$nBones,  $oBones]  = $arr(0x2C);
+        [$nAtt,    $oAtt]    = $arr(0xF0);
+
+        $sequences = [];
+        for ($i = 0; $i < $nSeq; $i++)
+            $sequences[] = self::unpackAt('vid/vvariation/Vlength/x4/Vflags/vfrequency/x10/Vblend/x30/valias', $m2, $oSeq + $i * 64, 64);
+
+        $idle = $closed = null;
+        foreach ($idleAnims as $animId)
+            if (($idle = self::findSequence($sequences, $animId)) !== null)
+                break;
+
+        $closed = self::findSequence($sequences, self::ANIM_HANDS_CLOSED);
+
+        $bones = $keyBones = [];
+        for ($i = 0; $i < $nBones; $i++)
+        {
+            $o = $oBones + $i * 88;
+            $b = self::unpackAt('Vkey/Vflags/vparent', $m2, $o, 16);
+            $bones[$i] = array(
+                $b['parent'] < $i ? $b['parent'] : -1,
+                $b['flags'],
+                array_map(fn($x) => round($x, 4), array_values(self::unpackAt('g3', $m2, $o + 76, 12))),
+                $this->parseTrack($m2, $o + 16, $idle, 'g3', 12, [0, 0, 0]),
+                $this->parseTrack($m2, $o + 36, $idle, 'v4', 8, self::QUAT_NEUTRAL),
+                $this->parseTrack($m2, $o + 56, $idle, 'g3', 12, [1, 1, 1])
+            );
+            $keyBones[$i] = $b['key'];
+        }
+
+        $attachments = [];
+        for ($i = 0; $i < $nAtt; $i++)
+        {
+            $a = self::unpackAt('Vid/vbone/x2/g3p', $m2, $oAtt + $i * 40, 20);
+            if (in_array($a['id'], self::ATTACHMENTS) && isset($bones[$a['bone']]))
+                $attachments[$a['id']] ??= [$a['bone'], [round($a['p1'], 4), round($a['p2'], 4), round($a['p3'], 4)]];
+        }
+
+        // keep what moves a vertex or an attachment point
+        $used = [];
+        foreach (array_merge(array_keys(array_count_values($vBones)), array_column($attachments, 0)) as $i)
+            for (; $i >= 0 && !isset($used[$i]); $i = $bones[$i][0])
+            {
+                if (!isset($bones[$i]))
+                    throw new \UnexpectedValueException('vertex uses missing bone '.$i);
+
+                $used[$i] = true;
+            }
+
+        if (!$attachments && !array_filter(array_keys($used), fn($i) => ($bones[$i][1] & self::BONE_BILLBOARD) || $bones[$i][3] || $bones[$i][4] || $bones[$i][5]))
+            return [];
+
+        ksort($used);
+        $newIdx = array_flip(array_keys($used));
+
+        // finger rotations of a hand that holds something
+        $grip = [];
+        if ($closed !== null)
+        {
+            foreach (self::FINGER_BONES as $hand => $fingers)
+            {
+                $inHand = [];
+                foreach ($bones as $i => [$parent, ])
+                {
+                    if (!in_array($keyBones[$i], $fingers) && !isset($inHand[$parent]))
+                        continue;
+
+                    $inHand[$i] = true;
+                    if (isset($used[$i]))
+                        $grip[$hand][$newIdx[$i]] = array_slice($this->parseTrack($m2, $oBones + $i * 88 + 36, $closed, 'v4', 8, self::QUAT_NEUTRAL)[2] ?? self::QUAT_NEUTRAL, 0, 4);
+                }
+            }
+        }
+
+        $out = array(
+            'w'     => $weights,
+            'wb'    => array_map(fn($x) => $newIdx[$x], $vBones),
+            'bones' => [],
+            'len'   => $idle !== null ? $sequences[$idle]['length'] : 0,
+            'blend' => $idle !== null ? $sequences[$idle]['blend']  : 0,
+            'gs'    => $nGlobal ? array_values(self::unpackAt('V'.$nGlobal, $m2, $oGlobal, 4 * $nGlobal)) : []
         );
+
+        foreach ($used as $i => $_)
+        {
+            $bones[$i][0] = $newIdx[$bones[$i][0]] ?? -1;
+            $out['bones'][] = $bones[$i];
+        }
+
+        if (count($grip) == 2)
+            $out['grip'] = [(object)$grip[0], (object)$grip[1]];
+
+        if ($attachments)
+            $out['att'] = (object)array_map(fn($a) => [$newIdx[$a[0]], $a[1]], $attachments);
+
+        return $out;
+    }
+
+    // Of the variations of an animation the client picks one at random after each pass. Take the one it shows most.
+    private static function findSequence(array $sequences, int $animId) : ?int
+    {
+        $best = null;
+        foreach ($sequences as $i => $s)
+            if ($s['id'] == $animId && $s['flags'] & (self::SEQ_EMBEDDED | self::SEQ_ALIAS) && ($best === null || $s['frequency'] > $sequences[$best]['frequency']))
+                $best = $i;
+
+        for ($n = 0; $best !== null && $sequences[$best]['flags'] & self::SEQ_ALIAS && $n < count($sequences); $n++)
+        {
+            $next = $sequences[$best]['alias'];
+            if ($next == $best || !isset($sequences[$next]))
+                break;
+
+            $best = $next;
+        }
+
+        return $best;
+    }
+
+    /**
+     * @return ?array [global sequence or -1, times, values (flat), 1 if not interpolated], null when it has no effect
+     * @throws \UnexpectedValueException when a count or offset points outside the file
+     */
+    private function parseTrack(string $m2, int $offset, ?int $sequence, string $format, int $size, array $neutral) : ?array
+    {
+        ['type' => $type, 'gs' => $global, 'nt' => $nt, 'ot' => $ot, 'nv' => $nv, 'ov' => $ov] = self::unpackAt('vtype/vgs/Vnt/Vot/Vnv/Vov', $m2, $offset, 20);
+
+        $isGlobal = $global != 0xFFFF;
+        $idx      = $isGlobal ? 0 : $sequence;
+        if ($idx === null || $idx >= $nt || $idx >= $nv)
+            return null;
+
+        [$nTimes,  $oTimes]  = array_values(self::unpackAt('V2', $m2, $ot + $idx * 8, 8));
+        [$nValues, $oValues] = array_values(self::unpackAt('V2', $m2, $ov + $idx * 8, 8));
+        if (!$nTimes || $nTimes != $nValues)
+            return null;
+
+        $stride = $type > 1 ? 3 * $size : $size;            // splines store value, in tangent and out tangent
+        $times  = array_values(self::unpackAt('V'.$nTimes, $m2, $oTimes, 4 * $nTimes));
+        $values = [];
+        for ($i = 0; $i < $nTimes; $i++)
+            $values[] = array_map(fn($x) => is_float($x) ? round($x, 4) : $x, array_values(self::unpackAt($format, $m2, $oValues + $i * $stride, $size)));
+
+        if (count(array_unique($values, SORT_REGULAR)) == 1)
+            return $values[0] == $neutral ? null : [-1, [0], $values[0]];
+
+        $out = [$isGlobal ? $global : -1, $times, array_merge(...$values)];
+        if (!$type)
+            $out[] = 1;
+
+        return $out;
     }
 
     private static function unpackAt(string $format, string $data, int $offset, int $size) : array
