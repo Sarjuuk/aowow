@@ -2,7 +2,7 @@
  * WebGL viewer for the files written by `php aowow --build=modelviewer`.
  * Loaded only when the config MODELVIEWER_3D is enabled. Shows the model of the current page below Quick Facts
  * and replaces ModelViewer.show() (the "View in 3D" button) with a larger view of the same model.
- * Models play one idle animation in a loop. Characters and humanoid NPCs wear their equipment.
+ * Models play one idle animation in a loop, with their particles and ribbons. Characters and humanoid NPCs wear their equipment.
  */
 
 (function ()
@@ -54,6 +54,26 @@
         ATT_SHOULDER_L = 6,
         ATT_HEAD       = 11,
 
+        // particle emitters (wowdev.wiki M2 particle flags)
+        EMIT_SPHERE       = 2,                              // type; else a rectangle
+        PART_VELOCITY     = 0x00004,                        // turned into the flight direction
+        PART_WORLD        = 0x00010,                        // does not move with the emitter once it is out
+        PART_BONE_SCALE   = 0x00020,
+        PART_UP           = 0x00100,                        // sphere emitters: flies up instead of outwards
+        PART_SPIN_BOTH    = 0x00200,
+        PART_TAIL_AGE     = 0x00400,                        // tail grows from the point of emission
+        PART_FLAT         = 0x01000,                        // lies in the xy plane instead of facing the camera
+        PART_RANDOM_CELL  = 0x10000,
+        PART_HEAD         = 0x20000,
+        PART_TAIL         = 0x40000,
+
+        MAX_PARTICLES     = 1500,                           // per viewer; above it all emitters emit less
+        MAX_STEP          = 0.1,                            // seconds; after a pause the particles do not catch up
+        MAX_WARMUP        = 4,
+        PART_VERTEX       = 9,                              // floats: position, texture coordinates, color
+
+        MAX_IMAGES        = 300,                            // kept in memory for the next change of equipment
+
         // body textures, bottom to top
         LAYERS         = [4, 7, 8, 5, 20, 19, 6, 9, 10],
         LAYERS_SKIRT   = [4, 8, 7, 5, 20, 19, 6, 9, 10],    // leg armor with a skirt covers the boots
@@ -72,11 +92,12 @@
         'attribute vec2 aUv;',
         'uniform mat4 uMvp;',
         'uniform mat4 uModel;',
+        'uniform vec2 uUvShift;',
         'varying vec3 vNrm;',
         'varying vec2 vUv;',
         'void main() {',
         '    vNrm = mat3(uModel) * aNrm;',
-        '    vUv = aUv;',
+        '    vUv = aUv + uUvShift;',
         '    gl_Position = uMvp * vec4(aPos, 1.0);',
         '}'
     ].join('\n');
@@ -87,6 +108,7 @@
         'uniform vec3 uLight;',
         'uniform float uAlphaRef;',
         'uniform float uUnlit;',
+        'uniform vec4 uColor;',
         'varying vec3 vNrm;',
         'varying vec2 vUv;',
         'void main() {',
@@ -94,7 +116,35 @@
         '    if (c.a < uAlphaRef) discard;',
         '    float d = max(dot(normalize(vNrm), uLight), 0.0);',
         '    float l = mix(0.45 + 0.75 * d, 1.0, uUnlit);',
-        '    gl_FragColor = vec4(c.rgb * l, c.a);',
+        '    gl_FragColor = vec4(c.rgb * l, c.a) * uColor;',
+        '}'
+    ].join('\n');
+
+    // particles and ribbons
+    var VS_FX = [
+        'attribute vec3 aPos;',
+        'attribute vec2 aUv;',
+        'attribute vec4 aColor;',
+        'uniform mat4 uMvp;',
+        'varying vec2 vUv;',
+        'varying vec4 vColor;',
+        'void main() {',
+        '    vUv = aUv;',
+        '    vColor = aColor;',
+        '    gl_Position = uMvp * vec4(aPos, 1.0);',
+        '}'
+    ].join('\n');
+
+    var FS_FX = [
+        'precision mediump float;',
+        'uniform sampler2D uTex;',
+        'uniform float uAlphaRef;',
+        'varying vec2 vUv;',
+        'varying vec4 vColor;',
+        'void main() {',
+        '    vec4 c = texture2D(uTex, vUv);',
+        '    if (c.a < uAlphaRef) discard;',
+        '    gl_FragColor = c * vColor;',
         '}'
     ].join('\n');
 
@@ -114,26 +164,10 @@
         });
     }
 
-    // resolves with [display, mesh]; shared by the inline and the lightbox viewer
-    var dataCache = {};
-    function loadModelData(kind, displayId)
-    {
-        var key = kind + '/' + displayId;
-        if (!dataCache[key])
-        {
-            dataCache[key] = getJSON(baseUrl() + '/models/' + key + '.json').then(function (disp)
-            {
-                return getJSON(baseUrl() + '/models/mesh/' + disp.mesh + '.json').then(function (mesh) { return [disp, mesh]; });
-            });
-            dataCache[key].catch(function () { delete dataCache[key]; });
-        }
-
-        return dataCache[key];
-    }
-
     var jsonCache = {};
-    function cachedJSON(url)
+    function cachedJSON(path)
     {
+        var url = baseUrl() + '/models/' + path + '.json';
         if (!jsonCache[url])
         {
             jsonCache[url] = getJSON(url);
@@ -143,16 +177,30 @@
         return jsonCache[url];
     }
 
-    function loadImage(url)
+    function getMesh(key)       { return cachedJSON('mesh/' + key).then(function (mesh) { mesh.key = key; return mesh; }); }
+    function getChar(race, sex) { return cachedJSON('character/' + race + '-' + sex); }
+
+    // resolves with null when the image is missing
+    var imgCache = new Map();
+    function loadImage(key)
     {
-        return new Promise(function (resolve)
+        if (imgCache.has(key))
+            return imgCache.get(key);
+
+        var p = new Promise(function (resolve)
         {
             var img = new Image();
             img.onload  = function () { resolve(img); };
-            img.onerror = function () { resolve(null); };
-            img.crossOrigin = 'anonymous';
-            img.src = url;
+            img.onerror = function () { imgCache.delete(key); resolve(null); };
+            img.crossOrigin = 'anonymous';                  // WebGL rejects cross-origin images without CORS (MODELVIEWER_URL on another host)
+            img.src = baseUrl() + '/textures2/' + key + '.png';
         });
+
+        imgCache.set(key, p);
+        if (imgCache.size > MAX_IMAGES)
+            imgCache.delete(imgCache.keys().next().value);
+
+        return p;
     }
 
     // Geoset group => submesh id of everything worn together (wowdev.wiki ItemDisplayInfo geosetGroup).
@@ -342,6 +390,24 @@
         }
 
         return r;
+    }
+
+    // first value of a track of a mesh that does not belong to a bone, [global sequence, times, values, no interpolation]
+    function trackValue(mesh, tr, time, none)
+    {
+        if (!tr)
+            return none;
+
+        if (tr[1].length == 1)
+            return tr[2][0];
+
+        return trackValues(mesh, tr, time)[0];
+    }
+
+    function trackValues(mesh, tr, time)
+    {
+        var len = tr[0] < 0 ? mesh.len : mesh.gs[tr[0]];
+        return sample({ t: tr[1], v: tr[2], n: tr[2].length / tr[1].length, step: !!tr[3] }, len ? time % len : 0, []);
     }
 
     // value of a track at a time; before the first and after the last key the value stays
@@ -597,11 +663,246 @@
         }
     }
 
+    /* particles and ribbons: simulated here and written as triangles into one buffer per frame */
+
+    function rnd()          { return Math.random() * 2 - 1; }
+    function rotate(m, v)   { return [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]]; }
+    function along(p, d, l) { return [p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l]; }
+
+    // value at f (0 to 1) of what changes over the life of a particle: [times, values]
+    function overLife(track, f, n, none)
+    {
+        if (!track)
+            return none;
+
+        var t = track[0], v = track[1], r = [], i = 0;
+        while (i < t.length - 1 && t[i + 1] <= f)
+            i++;
+
+        var g = i < t.length - 1 && f > t[i] ? (f - t[i]) / (t[i + 1] - t[i]) : 0;
+        for (var k = 0; k < n; k++)
+            r.push(g ? v[i * n + k] * (1 - g) + v[(i + 1) * n + k] * g : v[i * n + k]);
+
+        return r;
+    }
+
+    // most particles an emitter can have at the same time
+    function emitterLoad(def)
+    {
+        return (Math.max.apply(null, def.rate[2]) + (def.rateVar || 0)) * (Math.max.apply(null, def.life[2]) + (def.lifeVar || 0));
+    }
+
+    function emit(e, time, bone)
+    {
+        var d     = e.def,
+            v     = function (k) { return trackValue(e.mesh, d[k], time, 0); },
+            polar = v('vRange') * rnd(),
+            turn  = v('hRange') * rnd(),
+            speed = v('speed') * (1 + v('speedVar') * rnd()),
+            z     = v('zSource'),
+            world = d.flags & PART_WORLD,
+            sign  = d.flags & PART_SPIN_BOTH && Math.random() < 0.5 ? -1 : 1,
+            pos, dir;
+
+        if (d.type == EMIT_SPHERE)
+        {
+            dir = [Math.cos(polar) * Math.cos(turn), Math.cos(polar) * Math.sin(turn), Math.sin(polar)];
+            pos = along([0, 0, 0], dir, v('length') + (v('width') - v('length')) * Math.random());
+            if (d.flags & PART_UP)
+                dir = [0, 0, 1];
+        }
+        else
+        {
+            dir = [Math.sin(polar) * Math.cos(turn), Math.sin(polar) * Math.sin(turn), Math.cos(polar)];
+            pos = [v('width') / 2 * rnd(), v('length') / 2 * rnd(), 0];  // the width runs along the x axis, as on blades
+        }
+
+        if (z)
+            dir = norm(sub(pos, [0, 0, z]));
+
+        pos = along(pos, d.pos, 1);
+        dir = [dir[0] * speed, dir[1] * speed, dir[2] * speed];
+
+        e.list.push({
+            pos:   world ? transform(bone, pos[0], pos[1], pos[2]) : pos,
+            vel:   world ? rotate(bone, dir) : dir,
+            age:   0,
+            life:  v('life') + (d.lifeVar || 0) * rnd(),
+            scale: 1 + (d.scaleVar || 0) * rnd(),
+            angle: sign * ((d.angle || 0) + (d.angleVar || 0) * rnd()),
+            spin:  sign * ((d.spin || 0) + (d.spinVar || 0) * rnd()),
+            seed:  Math.random()
+        });
+    }
+
+    // time in ms, dt in seconds; share: part of the normal rate to emit
+    function stepEmitter(e, time, dt, bone, share)
+    {
+        var d    = e.def,
+            g    = trackValue(e.mesh, d.gravity, time, 0) * dt,
+            slow = Math.exp(-(d.drag || 0) * dt);
+
+        e.bone = bone;
+        e.list = e.list.filter(function (p)
+        {
+            p.age += dt;
+            if (p.age >= p.life)
+                return false;
+
+            p.vel = [p.vel[0] * slow, p.vel[1] * slow, (p.vel[2] - g) * slow];
+            p.pos = along(p.pos, p.vel, dt);
+            if (d.wind && p.age < d.wind[3])
+                p.pos = along(p.pos, d.wind, dt);
+
+            return true;
+        });
+
+        if (!trackValue(e.mesh, d.on, time, 1))
+            return;
+
+        e.due += (trackValue(e.mesh, d.rate, time, 0) + (d.rateVar || 0) * rnd()) * share * dt;
+        for (; e.due >= 1; e.due--)
+            emit(e, time, bone);
+    }
+
+    // a, b, c, d: corners; uv: left, top, right, bottom
+    function pushQuad(out, a, b, c, d, uv, color)
+    {
+        [[a, uv[0], uv[1]], [b, uv[2], uv[1]], [c, uv[2], uv[3]], [a, uv[0], uv[1]], [c, uv[2], uv[3]], [d, uv[0], uv[3]]].forEach(function (v)
+        {
+            out.push(v[0][0], v[0][1], v[0][2], v[1], v[2], color[0], color[1], color[2], color[3]);
+        });
+    }
+
+    // dir: to the camera; right, up: axes of the screen
+    function drawEmitter(e, out, dir, right, up)
+    {
+        var d     = e.def,
+            bone  = e.bone,
+            world = d.flags & PART_WORLD,
+            size  = d.flags & PART_BONE_SCALE ? Math.sqrt(dot(axis(bone, 0), axis(bone, 0))) : 1,
+            rows  = d.grid[0],
+            cols  = d.grid[1];
+
+        e.list.forEach(function (p)
+        {
+            var f     = p.age / p.life,
+                color = overLife(d.color, f, 3, [1, 1, 1]).concat(overLife(d.alpha, f, 1, [1])),
+                scale = overLife(d.scale, f, 2, [1, 1]),
+                s     = p.scale * size,
+                cell  = d.flags & PART_RANDOM_CELL ? Math.floor(p.seed * rows * cols) : Math.floor(overLife(d.cell, f, 1, [0])[0]) % (rows * cols),
+                uv    = [cell % cols / cols, Math.floor(cell / cols) / rows],
+                pos   = world ? p.pos : transform(bone, p.pos[0], p.pos[1], p.pos[2]),
+                vel   = world ? p.vel : rotate(bone, p.vel);
+
+            uv.push(uv[0] + 1 / cols, uv[1] + 1 / rows);
+
+            if (d.twinkle < 1 || d.twinkleMin != d.twinkleMax)
+            {
+                var n = Math.sin((Math.floor(p.age * (d.twinkleSpeed || 0)) + p.seed) * 78.233) * 43758.5453;
+                n -= Math.floor(n);
+                if (n > d.twinkle)
+                    return;
+
+                s *= (d.twinkleMin || 0) + ((d.twinkleMax || 0) - (d.twinkleMin || 0)) * n;
+            }
+
+            var w = scale[0] * s, h = scale[1] * s;
+
+            if (d.flags & PART_HEAD)
+            {
+                var x = right, y = up, a = p.angle + p.spin * p.age;
+                if (d.flags & PART_FLAT)
+                {
+                    x = norm(axis(bone, 0));
+                    y = norm(axis(bone, 1));
+                }
+                else if (d.flags & PART_VELOCITY)
+                {
+                    x = norm(along(vel, dir, -dot(vel, dir)));
+                    y = cross(dir, x);
+                }
+
+                var c  = Math.cos(a), sn = Math.sin(a),
+                    r  = along([x[0] * c, x[1] * c, x[2] * c], y, sn),
+                    u  = along([y[0] * c, y[1] * c, y[2] * c], x, -sn);
+
+                pushQuad(out, along(along(pos, r, -w), u, h), along(along(pos, r, w), u, h), along(along(pos, r, w), u, -h), along(along(pos, r, -w), u, -h), uv, color);
+            }
+
+            if (d.flags & PART_TAIL)
+            {
+                var end  = along(pos, vel, -(d.flags & PART_TAIL_AGE ? Math.min(d.tail || 0, p.age) : d.tail || 0)),
+                    side = norm(cross(vel, dir));
+
+                pushQuad(out, along(pos, side, -w), along(pos, side, w), along(end, side, w), along(end, side, -w), uv, color);
+            }
+        });
+    }
+
+    // leaves an edge behind every now and then, the newest one follows the bone
+    function stepRibbon(r, time, dt, bone)
+    {
+        var d = r.def;
+
+        r.time  = time;
+        r.edges = r.edges.filter(function (e)
+        {
+            e.age += dt;
+            e.a[2] -= (d.gravity || 0) * dt;
+            e.b[2] -= (d.gravity || 0) * dt;
+            return e.age < d.life;
+        });
+
+        r.head = null;
+        if (!trackValue(r.mesh, d.on, time, 1))
+            return;
+
+        var pos = transform(bone, d.pos[0], d.pos[1], d.pos[2]);
+        r.head = { age: 0, a: along(pos, axis(bone, 1), trackValue(r.mesh, d.above, time, 0)), b: along(pos, axis(bone, 1), -trackValue(r.mesh, d.below, time, 0)) };
+
+        r.due += dt * d.perSec;
+        if (r.due >= 1 || !r.edges.length)
+        {
+            r.due %= 1;
+            r.edges.push({ age: 0, a: r.head.a.slice(), b: r.head.b.slice() });
+        }
+    }
+
+    function drawRibbon(r, out)
+    {
+        var d     = r.def,
+            color = (d.rgb ? trackValues(r.mesh, d.rgb, r.time) : [1, 1, 1]).concat(trackValue(r.mesh, d.a, r.time, 0x7FFF) / 0x7FFF),
+            edges = r.head ? r.edges.concat(r.head) : r.edges;
+
+        for (var i = 1; i < edges.length; i++)
+            pushQuad(out, edges[i].a, edges[i - 1].a, edges[i - 1].b, edges[i].b, [edges[i].age / d.life, 0, edges[i - 1].age / d.life, 1], color);
+    }
+
+    // Effect models of an item visual for the attachment points 0 to 4 of a weapon.
+    // weapon: its part definition; enchant: SpellItemEnchantment.ID
+    function visualParts(weapon, visual, enchant)
+    {
+        if (!visual && !enchant)
+            return Promise.resolve([]);
+
+        return cachedJSON('visuals').then(function (data)
+        {
+            // the visual of an enchantment replaces the one of the item, like in the viewer of Wowhead
+            var models = data.visuals[data.enchants[enchant] || visual] || [];
+            return Promise.all(models.map(function (key, i)
+            {
+                return key ? getMesh(key).then(function (mesh) { return { mesh: mesh, attach: i, on: weapon, effect: true }; }, function () { return null; }) : null;
+            }));
+        }).then(function (parts) { return parts.filter(Boolean); }, function () { return []; });
+    }
+
     /* one WebGL context per canvas */
 
     function Viewer(canvas, opts)
     {
-        var gl, prog, loc = {}, fallbackTex,
+        var gl, prog, fxProg, loc = {}, fxLoc = {}, fallbackTex, fxBuffer,
+            textures = {},                                  // texture key => [WebGL texture, number of uses]
             model  = null,
             cam    = { yaw: 0, pitch: 0.15, dist: 10 },
             drag   = null,
@@ -616,24 +917,31 @@
             if (!gl)
                 return false;
 
-            var compile = function (type, src)
+            var link = function (vs, fs, attributes, uniforms, loc)
             {
-                var s = gl.createShader(type);
-                gl.shaderSource(s, src);
-                gl.compileShader(s);
-                return s;
+                var p = gl.createProgram();
+                [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (src)
+                {
+                    var s = gl.createShader(src[0]);
+                    gl.shaderSource(s, src[1]);
+                    gl.compileShader(s);
+                    gl.attachShader(p, s);
+                });
+                gl.linkProgram(p);
+                if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+                    return null;
+
+                attributes.forEach(function (n) { loc[n] = gl.getAttribLocation(p, n); });
+                uniforms.forEach(function (n) { loc[n] = gl.getUniformLocation(p, n); });
+                return p;
             };
 
-            prog = gl.createProgram();
-            gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
-            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
-            gl.linkProgram(prog);
-            if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+            prog   = link(VS, FS, ['aPos', 'aNrm', 'aUv'], ['uMvp', 'uModel', 'uTex', 'uLight', 'uAlphaRef', 'uUnlit', 'uColor', 'uUvShift'], loc);
+            fxProg = link(VS_FX, FS_FX, ['aPos', 'aUv', 'aColor'], ['uMvp', 'uTex', 'uAlphaRef'], fxLoc);
+            if (!prog || !fxProg)
                 return false;
 
-            ['aPos', 'aNrm', 'aUv'].forEach(function (n) { loc[n] = gl.getAttribLocation(prog, n); });
-            ['uMvp', 'uModel', 'uTex', 'uLight', 'uAlphaRef', 'uUnlit'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
-
+            fxBuffer    = gl.createBuffer();
             fallbackTex = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, fallbackTex);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([150, 150, 150, 255]));
@@ -641,17 +949,22 @@
             return true;
         }
 
-        function loadTexture(url)
+        // the same texture is shared by all parts; every call needs a releaseTexture()
+        function useTexture(key)
         {
-            var id  = loadId,
-                tex = gl.createTexture();
+            if (textures[key])
+            {
+                textures[key][1]++;
+                return textures[key][0];
+            }
+
+            var tex = gl.createTexture(), entry = textures[key] = [tex, 1];
             gl.bindTexture(gl.TEXTURE_2D, tex);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([150, 150, 150, 255]));
 
-            var img = new Image();
-            img.onload = function ()
+            loadImage(key).then(function (img)
             {
-                if (id != loadId)                           // tex was deleted by free(); binding it fails and the upload would hit another texture
+                if (!img || textures[key] != entry)         // deleted meanwhile; binding it fails and the upload would hit another texture
                     return;
 
                 var pot = !(img.width & (img.width - 1)) && !(img.height & (img.height - 1));
@@ -664,11 +977,18 @@
                 if (pot)
                     gl.generateMipmap(gl.TEXTURE_2D);
                 redraw();
-            };
-            img.crossOrigin = 'anonymous';                // WebGL rejects cross-origin images without CORS (MODELVIEWER_URL on another host)
-            img.src = url;
+            });
 
             return tex;
+        }
+
+        function releaseTexture(key)
+        {
+            if (!--textures[key][1])
+            {
+                gl.deleteTexture(textures[key][0]);
+                delete textures[key];
+            }
         }
 
         function freeParts(parts)
@@ -676,7 +996,9 @@
             parts.forEach(function (p)
             {
                 p.buffers.forEach(function (b) { gl.deleteBuffer(b); });
-                p.textures.forEach(function (t) { gl.deleteTexture(t); });
+                p.texKeys.forEach(releaseTexture);
+                if (p.body)
+                    gl.deleteTexture(p.body);
             });
         }
 
@@ -702,95 +1024,134 @@
             return tex;
         }
 
-        // geosets: ids of the submeshes to draw, all without it
-        // skin: canvas with the composited body texture of a character
-        // attach: attachment point on the first part; hold: [right hand, left hand] holds something
-        function createPart(def)
+        // Batches of a part definition with the texture key they need, null for the body texture and undefined for none
+        function visibleBatches(def)
         {
-            var mesh = def.mesh,
-                tex  = def.tex || {},
-                m    = { mesh: mesh, rig: getRig(mesh), attach: def.attach, hold: def.hold, buffers: [], textures: [], batches: [], verts: [] },
-                body = def.skin ? textureFromCanvas(def.skin) : null;
-
-            if (body)
-                m.textures.push(body);
-
-            var texByKey = {};
-            var texture = function (key)
-            {
-                if (!key)
-                    return fallbackTex;
-
-                if (!texByKey[key])
-                {
-                    texByKey[key] = loadTexture(baseUrl() + '/textures2/' + key + '.png');
-                    m.textures.push(texByKey[key]);
-                }
-
-                return texByKey[key];
-            };
-
-            var seen = {};
+            var mesh = def.mesh, tex = def.tex || {}, r = [];
             mesh.b.forEach(function (b)
             {
                 if (def.geosets && !def.geosets[b.g])
                     return;
 
-                var t = mesh.tex[b.t], key = null;
+                var t = mesh.tex[b.t], key;
                 if (t)
-                    key = t.type == TEX_HARDCODED ? t.file : (tex[t.type] || null);
+                    key = t.type == TEX_HARDCODED ? t.file : tex[t.type];
 
                 // glow with a texture that was not extracted, would be a bright square
                 if (t && t.type == TEX_HARDCODED && !key && b.b > BLEND_ALPHAKEY)
                     return;
 
-                m.batches.push({
+                r.push([b, t && t.type == TEX_BODY && def.skin ? null : key || undefined]);
+            });
+
+            return r;
+        }
+
+        function textureKeys(def)
+        {
+            return visibleBatches(def).map(function (b) { return b[1]; }).concat((def.mesh.particles || []).concat(def.mesh.ribbons || []).map(function (e) { return e.tex; }))
+                .filter(function (key, i, all) { return key && all.indexOf(key) == i; });
+        }
+
+        function createPart(def)
+        {
+            var mesh = def.mesh,
+                p    = { mesh: mesh, rig: getRig(mesh), texKeys: [], skin: null, body: null };
+
+            p.pos = new Float32Array(mesh.v);
+            p.nrm = new Float32Array(mesh.n);
+
+            p.buffers = [p.pos, p.nrm, new Float32Array(mesh.uv), new Uint16Array(mesh.i)].map(function (data, i)
+            {
+                var target = i == 3 ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER,
+                    b      = gl.createBuffer();
+                gl.bindBuffer(target, b);
+                gl.bufferData(target, data, p.rig && i < 2 ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+                return b;
+            });
+
+            p.emitters = (mesh.particles || []).map(function (e) { return { mesh: mesh, def: e, list: [], due: Math.random() }; });
+            p.ribbons  = (mesh.ribbons || []).map(function (r) { return { mesh: mesh, def: r, edges: [], due: 0 }; });
+
+            return p;
+        }
+
+        // Sets what can change while the mesh stays. The fields of a definition:
+        // geosets: ids of the submeshes to draw, all without it
+        // skin: canvas with the composited body texture of a character
+        // attach: attachment point on the part of the definition in on, without it on the first part
+        // hold: [right hand, left hand] holds something
+        // effect: belongs to an item visual
+        function applyDef(p, def)
+        {
+            var oldKeys = p.texKeys, seen = {}, moving = function (tr) { return tr && tr[1].length > 1; };
+
+            p.attach  = def.attach;
+            p.hold    = def.hold;
+            p.texKeys = textureKeys(def);
+            p.batches = [];
+            p.verts   = [];
+            p.posed   = false;
+            p.moves   = !!(p.rig && p.rig.moves || p.emitters.length || p.ribbons.length);
+
+            var texByKey = {};
+            p.texKeys.forEach(function (key) { texByKey[key] = useTexture(key); });
+            oldKeys.forEach(releaseTexture);
+            p.emitters.concat(p.ribbons).forEach(function (e) { e.tex = texByKey[e.def.tex]; });
+
+            if (p.skin != def.skin)
+            {
+                if (p.body)
+                    gl.deleteTexture(p.body);
+                p.skin = def.skin;
+                p.body = def.skin ? textureFromCanvas(def.skin) : null;
+            }
+
+            visibleBatches(def).forEach(function (vb)
+            {
+                var b = vb[0];
+                p.batches.push({
                     start: b.s,
                     count: b.c,
                     blend: b.b,
                     flags: b.f,
                     order: (b.b > BLEND_ALPHAKEY ? 1000 : 0) + b.p * 10 + b.l,
-                    tex:   t && t.type == TEX_BODY && body ? body : texture(key)
+                    tex:   vb[1] === null ? p.body : texByKey[vb[1]] || fallbackTex,
+                    rgb:   b.rgb,
+                    alpha: b.a || [],
+                    uv:    b.uv
                 });
+                p.moves = p.moves || moving(b.rgb) || moving(b.uv) || (b.a || []).some(moving);
 
                 for (var i = b.s; i < b.s + b.c; i++)
-                    if (!seen[mesh.i[i]])
+                    if (!seen[p.mesh.i[i]])
                     {
-                        seen[mesh.i[i]] = 1;
-                        m.verts.push(mesh.i[i]);
+                        seen[p.mesh.i[i]] = 1;
+                        p.verts.push(p.mesh.i[i]);
                     }
             });
 
-            m.batches.sort(function (a, b) { return a.order - b.order; });
+            p.batches.sort(function (a, b) { return a.order - b.order; });
+        }
 
-            m.pos = new Float32Array(mesh.v);
-            m.nrm = new Float32Array(mesh.n);
-
-            [m.pos, m.nrm, new Float32Array(mesh.uv), new Uint16Array(mesh.i)].forEach(function (data, i)
-            {
-                var target = i == 3 ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER,
-                    b      = gl.createBuffer();
-                gl.bindBuffer(target, b);
-                gl.bufferData(target, data, m.rig && i < 2 ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-                m.buffers.push(b);
-            });
-
-            return m;
+        // parts with the same key can be reused
+        function partKey(def)
+        {
+            return def.attach == null ? def.mesh.key : [def.mesh.key, def.attach, JSON.stringify(def.tex || {}), def.on ? partKey(def.on) : ''].join('|');
         }
 
         // moves all parts to their pose at a time in ms
         function animate(parts, root, time, view)
         {
-            var base = parts[0];
             parts.forEach(function (p)
             {
                 p.world = root;
-                if (p != base)
+                if (p.on)
                 {
-                    var att = base.mesh.att[p.attach],
-                        at  = base.bones[att[0]],
+                    var att = p.on.mesh.att[p.attach],
+                        at  = p.on.bones[att[0]],
                         o   = transform(at, att[1][0], att[1][1], att[1][2]);
-                    p.world = combine(root, at.slice(0, 9).concat(o));
+                    p.world = combine(p.on.world, at.slice(0, 9).concat(o));
                 }
 
                 if (!p.rig || p.posed && !p.rig.moves && !p.rig.faces)
@@ -812,39 +1173,110 @@
             });
         }
 
-        // defs: see createPart(); the first one carries the others
+        // moves the particles and ribbons of all parts on; time in ms, dt in seconds
+        function stepEffects(parts, time, dt)
+        {
+            parts.forEach(function (p)
+            {
+                p.emitters.forEach(function (e) { stepEmitter(e, time, dt, combine(p.world, p.bones[e.def.bone]), model.share); });
+                p.ribbons.forEach(function (r) { stepRibbon(r, time, dt, combine(p.world, p.bones[r.def.bone])); });
+            });
+        }
+
+        // Parts of the shown model that are still needed stay as they are, so a change of equipment is not visible on the rest.
+        // defs: see applyDef(); the first one carries the others
         // upright: item models lie along +x (blade, handle); stand them up so they fill the tall canvas
         function build(defs, upright, yaw, keepView)
         {
             var bx    = sub(defs[0].mesh.box[1], defs[0].mesh.box[0]),
-                parts = defs.filter(function (d, i) { return !i || defs[0].mesh.att && defs[0].mesh.att[d.attach]; }).map(createPart);
+                old   = model,
+                spare = old ? old.parts.map(function (p) { return p; }) : [],
+                fresh = [],
+                parts = [],
+                byDef = new Map();
 
-            if (!parts[0].batches.length)
+            defs.forEach(function (def, i)
+            {
+                var on = i ? byDef.get(def.on || defs[0]) : null;
+                if (i && (!on || !on.mesh.att || !on.mesh.att[def.attach]))
+                    return;
+
+                var key = partKey(def),
+                    p   = spare.find(function (s) { return s.key == key; });
+
+                if (p)
+                    spare.splice(spare.indexOf(p), 1);
+                else
+                    fresh.push(p = createPart(def));
+
+                p.key    = key;
+                p.on     = on;
+                p.effect = def.effect;
+                applyDef(p, def);
+                byDef.set(def, p);
+                parts.push(p);
+            });
+
+            freeParts(spare);
+
+            if (!parts[0].batches.length && !parts[0].emitters.length)
             {
                 freeParts(parts);
+                model = null;
                 return;
             }
 
-            upright = upright && bx[0] > bx[1] && bx[0] > bx[2];
+            upright  = upright && bx[0] > bx[1] && bx[0] > bx[2];
+            keepView = keepView && old && old.parts[0] == parts[0];
 
-            var m = {
+            var load = 0;
+            parts.forEach(function (p) { p.emitters.forEach(function (e) { load += emitterLoad(e.def); }); });
+
+            var m = model = {
                 parts: parts,
                 root:  upright ? [0, 0, 1,  0, 1, 0,  -1, 0, 0,  0, 0, 0] : IDENTITY,
-                moves: parts.some(function (p) { return p.rig && p.rig.moves; }),
+                moves: parts.some(function (p) { return p.moves; }),
                 faces: parts.some(function (p) { return p.rig && p.rig.faces; }),
-                start: 0
+                share: Math.min(1, MAX_PARTICLES / (load || 1)),
+                start: keepView ? old.start : 0,
+                last:  keepView ? old.last : 0
             };
 
-            animate(parts, m.root, 0, [1, 0, 0]);
+            animate(parts, m.root, keepView ? m.time = old.time : m.time = 0, keepView ? viewDir() : [1, 0, 0]);
+
+            // start with the particles that would be there if they had been emitted all the time
+            fresh.forEach(function (p)
+            {
+                var life = p.emitters.reduce(function (n, e) { return Math.max(n, Math.max.apply(null, e.def.life[2])); }, 0);
+                for (var t = -Math.min(life, MAX_WARMUP); t < 0; t += MAX_STEP / 2)
+                    p.emitters.forEach(function (e) { stepEmitter(e, Math.max(0, m.time + t * 1000), MAX_STEP / 2, combine(p.world, p.bones[e.def.bone]), m.share); });
+            });
+
+            redraw();
+
+            if (keepView)
+            {
+                m.center = old.center;
+                m.radius = old.radius;
+                return;
+            }
 
             // frame only what is drawn; hidden geosets can stick out far
             var min    = [Infinity, Infinity, Infinity],
                 max    = [-Infinity, -Infinity, -Infinity],
                 points = parts.map(function (p)
                 {
-                    return p.verts.map(function (v)
+                    var list = [], box = p.mesh.box;
+                    if (!p.effect)
+                        p.verts.forEach(function (v) { list.push([p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]]); });
+
+                    if (p == parts[0] && !list.length)      // consists only of particles
+                        for (var i = 0; i < 8; i++)
+                            list.push([box[i & 1][0], box[i >> 1 & 1][1], box[i >> 2][2]]);
+
+                    return list.map(function (v)
                     {
-                        var at = transform(p.world, p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]);
+                        var at = transform(p.world, v[0], v[1], v[2]);
                         for (var j = 0; j < 3; j++)
                         {
                             min[j] = Math.min(min[j], at[j]);
@@ -858,12 +1290,6 @@
 
             m.center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
             m.radius = Math.max(0.1, Math.sqrt(dot(ext, ext)) / 2);
-
-            model = m;
-            redraw();
-
-            if (keepView)
-                return;
 
             cam.yaw   = yaw != null ? yaw : (upright ? Math.PI / 2 : 0); // blades and axe heads face the side
             cam.pitch = 0.15;
@@ -916,6 +1342,51 @@
             return [cp * Math.cos(cam.yaw), cp * Math.sin(cam.yaw), Math.sin(cam.pitch)];
         }
 
+        function drawEffects(vp, dir)
+        {
+            var out   = [], runs = [],
+                right = norm(cross([0, 0, 1], dir)),
+                up    = cross(dir, right),
+                add   = function (e, write)
+                {
+                    var first = out.length / PART_VERTEX;
+                    write();
+                    if (out.length / PART_VERTEX > first)
+                        runs.push([first, out.length / PART_VERTEX - first, e]);
+                };
+
+            model.parts.forEach(function (p)
+            {
+                p.emitters.forEach(function (e) { add(e, function () { drawEmitter(e, out, dir, right, up); }); });
+                p.ribbons.forEach(function (r) { add(r, function () { drawRibbon(r, out); }); });
+            });
+
+            if (!runs.length)
+                return;
+
+            gl.useProgram(fxProg);
+            gl.uniformMatrix4fv(fxLoc.uMvp, false, new Float32Array(vp));
+            gl.uniform1i(fxLoc.uTex, 0);
+            gl.bindBuffer(gl.ARRAY_BUFFER, fxBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
+            [['aPos', 3, 0], ['aUv', 2, 3], ['aColor', 4, 5]].forEach(function (a)
+            {
+                gl.enableVertexAttribArray(fxLoc[a[0]]);
+                gl.vertexAttribPointer(fxLoc[a[0]], a[1], gl.FLOAT, false, PART_VERTEX * 4, a[2] * 4);
+            });
+            gl.disable(gl.CULL_FACE);
+
+            runs.forEach(function (r)
+            {
+                var blend = r[2].def.blend;
+                setBlend(blend);
+                gl.depthMask(false);
+                gl.uniform1f(fxLoc.uAlphaRef, blend == BLEND_ALPHAKEY ? 0.5 : 0);
+                gl.bindTexture(gl.TEXTURE_2D, r[2].tex);
+                gl.drawArrays(gl.TRIANGLES, r[0], r[1]);
+            });
+        }
+
         function draw(now)
         {
             frame = 0;
@@ -934,8 +1405,12 @@
                 play = model.moves && !still;
 
             model.start = model.start || now;
+            model.time  = play ? now - model.start : 0;
             if (play || model.faces)
-                animate(model.parts, model.root, play ? now - model.start : 0, dir);
+                animate(model.parts, model.root, model.time, dir);
+            if (play)
+                stepEffects(model.parts, model.time, Math.min(MAX_STEP, (now - (model.last || now)) / 1000));
+            model.last = now;
 
             gl.useProgram(prog);
             gl.enable(gl.DEPTH_TEST);
@@ -966,7 +1441,16 @@
 
                     batches.forEach(function (b)
                     {
+                        var rgb   = b.rgb ? trackValues(p.mesh, b.rgb, model.time) : [1, 1, 1],
+                            shift = b.uv  ? trackValues(p.mesh, b.uv,  model.time) : [0, 0],
+                            alpha = b.alpha.reduce(function (a, tr) { return a * trackValue(p.mesh, tr, model.time, 0) / 0x7FFF; }, 1);
+
+                        if (alpha <= 0)
+                            return;
+
                         setBlend(b.blend);
+                        gl.uniform4f(loc.uColor, rgb[0], rgb[1], rgb[2], alpha);
+                        gl.uniform2f(loc.uUvShift, shift[0], shift[1]);
                         gl[b.flags & MAT_TWO_SIDED ? 'disable' : 'enable'](gl.CULL_FACE);
                         gl.uniform1f(loc.uAlphaRef, b.blend == BLEND_ALPHAKEY ? 0.878 : (b.blend == BLEND_OPAQUE ? -1 : 0.004));
                         gl.uniform1f(loc.uUnlit, b.flags & MAT_UNLIT ? 1 : 0);
@@ -976,6 +1460,7 @@
                 });
             });
 
+            drawEffects(vp, dir);
             gl.depthMask(true);
 
             if (play && inView)
@@ -1054,12 +1539,18 @@
             }).observe(canvas);
         }
 
-        // Clears the canvas and shows the messages while getDefs() loads.
+        // Shows the messages while getDefs() loads. keep: leave the old model visible until the new one is complete
         // getDefs: resolves with the arguments for build(); resolves true when the model is shown
-        function show(getDefs)
+        function show(getDefs, keep)
         {
-            free();
-            redraw();
+            keep = keep && !!model;
+            if (keep)
+                ++loadId;
+            else
+            {
+                free();
+                redraw();
+            }
 
             if (!ok)
             {
@@ -1068,9 +1559,13 @@
             }
 
             var id = loadId;
-            opts.message(LANG.tooltip_loading);
+            if (!keep)
+                opts.message(LANG.tooltip_loading);
 
             return getDefs().then(function (r)
+            {
+                return keep && id == loadId ? Promise.all([].concat.apply([], r[0].map(textureKeys)).map(loadImage)).then(function () { return r; }) : r;
+            }).then(function (r)
             {
                 if (id != loadId)
                     return false;
@@ -1081,14 +1576,16 @@
             }).catch(function ()
             {
                 if (id == loadId)
+                {
+                    free();
+                    redraw();
                     opts.message(LANG.message_no3dmodel);
+                }
                 return false;
             });
         }
 
-        function texUrl(key)  { return baseUrl() + '/textures2/' + key + '.png'; }
-        function getMesh(key) { return cachedJSON(baseUrl() + '/models/mesh/' + key + '.json'); }
-        function getChar(race, sex) { return cachedJSON(baseUrl() + '/models/character/' + race + '-' + sex + '.json'); }
+        var lastSkin = null;                                // [what is on it, promise of the canvas]
 
         // Body texture of a character: skin, face, facial hair, scalp, underwear and the worn items painted into their regions.
         // Resolves with null when the skin is missing.
@@ -1104,7 +1601,12 @@
                     paint.push([regions[i][sex] || regions[i][sex ? 0 : 1], REGIONS[i]]);
             });
 
-            return Promise.all([look.skin[0]].concat(paint.map(function (p) { return p[0]; })).map(function (k) { return k ? loadImage(texUrl(k)) : null; })).then(function (imgs)
+            // the same canvas again when nothing on it changes
+            var key = JSON.stringify([look.skin[0], paint]);
+            if (lastSkin && lastSkin[0] == key)
+                return lastSkin[1];
+
+            var res = Promise.all([look.skin[0]].concat(paint.map(function (p) { return p[0]; })).map(function (k) { return k ? loadImage(k) : null; })).then(function (imgs)
             {
                 if (!imgs[0])
                     return null;
@@ -1124,6 +1626,9 @@
 
                 return c;
             });
+
+            lastSkin = [key, res];
+            return res;
         }
 
         // textures and geosets of a character; opt: [skin color, face, hair style, hair color, facial features]
@@ -1162,10 +1667,14 @@
         {
             var res = [], hold = [false, false];
 
-            var add = function (src, mesh, attach)
+            var add = function (src, mesh, attach, visual, enchant)
             {
                 if (mesh && attach != null)
-                    res.push(getMesh(mesh).then(function (m) { return { mesh: m, tex: src.tex, attach: attach }; }, function () { return null; }));
+                    res.push(getMesh(mesh).then(function (m)
+                    {
+                        var def = { mesh: m, tex: src.tex, attach: attach };
+                        return visualParts(def, visual, enchant).then(function (effects) { return [def].concat(effects); });
+                    }, function () { return []; }));
             };
 
             equip.forEach(function (e, i)
@@ -1178,9 +1687,9 @@
                     add(item, item.head[race + '-' + sex], ATT_HEAD);
                 else if (slot == 3)
                 {
-                    add(item, item.mesh, item.right === true ? ATT_SHOULDER_R : ATT_SHOULDER_L);
+                    add(item, item.mesh, item.right === true ? ATT_SHOULDER_R : ATT_SHOULDER_L, item.visual);
                     if (item.right && item.right !== true)
-                        add(item.right, item.right.mesh, ATT_SHOULDER_R);
+                        add(item.right, item.right.mesh, ATT_SHOULDER_R, item.visual);
                 }
                 else if (slot in HELD_AT)
                 {
@@ -1190,19 +1699,19 @@
                     else if (item.mesh && at)
                         hold[at - 1] = true;
 
-                    add(item, item.mesh, at);
+                    add(item, item.mesh, at, item.visual, e[3]);
                 }
             });
 
-            return Promise.all(res).then(function (parts) { return [parts.filter(Boolean), hold]; });
+            return Promise.all(res).then(function (parts) { return [[].concat.apply([], parts), hold]; });
         }
 
-        // equip: [[inventory type, ItemDisplayInfo.ID, sheathe type if put away]]
+        // equip: [[inventory type, ItemDisplayInfo.ID, sheathe type if put away, SpellItemEnchantment.ID]]
         function loadItems(equip)
         {
             return Promise.all(equip.map(function (e)
             {
-                return cachedJSON(baseUrl() + '/models/item/' + e[1] + '.json').catch(function () { return null; });
+                return cachedJSON('item/' + e[1]).catch(function () { return null; });
             }));
         }
 
@@ -1265,17 +1774,16 @@
         {
             return show(function ()
             {
-                return loadModelData(kind, displayId).then(function (data)
+                return cachedJSON(kind + '/' + displayId).then(function (disp)
                 {
-                    var disp = data[0];
                     equip = equip || [];
 
                     if (disp.geosets)
                         return dress({ race: disp.race, sex: disp.sex, look: disp.look, equip: (disp.worn || []).concat(equip) }, disp);
 
-                    return loadItems(equip).then(function (items) { return equipment(equip, items); }).then(function (r)
+                    return Promise.all([getMesh(disp.mesh), loadItems(equip).then(function (items) { return equipment(equip, items); })]).then(function (r)
                     {
-                        return [{ mesh: data[1], tex: disp.tex, hold: r[1] }].concat(r[0]);
+                        return [{ mesh: r[0], tex: disp.tex, hold: r[1][1] }].concat(r[1][0]);
                     });
                 }).then(function (defs) { return [defs, false, kind == 'npc' ? YAW_CHARACTER : 0]; });
             });
@@ -1286,7 +1794,7 @@
         {
             return show(function ()
             {
-                return cachedJSON(baseUrl() + '/models/item/' + displayId + '.json').then(function (item)
+                return cachedJSON('item/' + displayId).then(function (item)
                 {
                     if (item.wear && WORN_SLOTS.indexOf(slot) != -1)
                         return dress({ race: race, sex: sex, look: [0, 0, -1, 0, 0], equip: [[slot, displayId]] }).then(function (defs)
@@ -1297,15 +1805,19 @@
                     if (!item.mesh)
                         throw new Error('no model');
 
-                    return getMesh(item.mesh).then(function (mesh) { return [[{ mesh: mesh, tex: item.tex }], true]; });
+                    return getMesh(item.mesh).then(function (mesh)
+                    {
+                        var def = { mesh: mesh, tex: item.tex };
+                        return visualParts(def, item.visual).then(function (effects) { return [[def].concat(effects), true]; });
+                    });
                 });
             });
         };
 
-        // player character, see dress(); keepView: do not move the camera
-        this.loadCharacter = function (chr, keepView)
+        // player character, see dress(); keep: change the shown one in place, with the same view
+        this.loadCharacter = function (chr, keep)
         {
-            return show(function () { return dress(chr).then(function (defs) { return [defs, false, YAW_CHARACTER, keepView]; }); });
+            return show(function () { return dress(chr).then(function (defs) { return [defs, false, YAW_CHARACTER, keep]; }); }, keep);
         };
 
         this.free = free;
@@ -1439,7 +1951,7 @@
 
     var charViewer = null, charKey;                         // charKey: race and sex the camera was last set up for
 
-    // chr: race, sex, cls (class), look [skin color, face, hair style, hair color, facial features], equip [[inventory type, displayId], ...]
+    // chr: race, sex, cls (class), look [skin color, face, hair style, hair color, facial features], equip: see Viewer.loadItems()
     ModelViewer.showCharacter = function (dest, chr)
     {
         if (!charViewer)
