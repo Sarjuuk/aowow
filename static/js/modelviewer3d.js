@@ -686,10 +686,10 @@
         return r;
     }
 
-    // most particles an emitter can have at the same time
+    // most particles an emitter can have at the same time, a negative rate means off
     function emitterLoad(def)
     {
-        return (Math.max.apply(null, def.rate[2]) + (def.rateVar || 0)) * (Math.max.apply(null, def.life[2]) + (def.lifeVar || 0));
+        return Math.max(0, Math.max.apply(null, def.rate[2]) + (def.rateVar || 0)) * Math.max(0, Math.max.apply(null, def.life[2]) + (def.lifeVar || 0));
     }
 
     function emit(e, time, bone)
@@ -760,7 +760,7 @@
         if (!trackValue(e.mesh, d.on, time, 1))
             return;
 
-        e.due += (trackValue(e.mesh, d.rate, time, 0) + (d.rateVar || 0) * rnd()) * share * dt;
+        e.due += Math.max(0, trackValue(e.mesh, d.rate, time, 0) + (d.rateVar || 0) * rnd()) * share * dt;
         for (; e.due >= 1; e.due--)
             emit(e, time, bone);
     }
