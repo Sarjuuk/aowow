@@ -118,7 +118,6 @@ CLISetup::registerSetup("build", new class extends SetupScript
     private array $texDone   = [];                          // texKey => bool
     private array $build     = [];                          // see openBuild()
     private int   $nWriteErr = 0;                           // output files that could not be written
-    private int   $nNoTex    = 0;                           // particle emitters and ribbons left out, as their texture is missing
 
     private array $itemDisplays = [];                       // ItemDisplayInfo.ID => row
     private array $hairGeo      = [];                       // race => gender => hair style => geoset
@@ -187,8 +186,8 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 return false;
         }
 
-        if ($this->nNoTex)
-            CLI::write('[modelviewer] '.$this->nNoTex.' particle effects were left out, as their texture is missing. Are Particles/, Interface/Buttons/ and Interface/Glues/Models/ extracted? Run it with --force after adding them.', Log::LEVEL_WARN);
+        if (!empty($this->build['noTexture']))
+            CLI::write('[modelviewer] particle effects were left out, as their texture is missing. Are Particles/, Interface/Buttons/ and Interface/Glues/Models/ extracted? Add them and run it with --force once all steps are done.', Log::LEVEL_WARN);
 
         if ($open = array_diff($steps, $this->build['steps']))
             CLI::write('[modelviewer] the files of other steps are missing or from an earlier build. Still to run: --'.implode(' --', $open), Log::LEVEL_WARN);
@@ -203,7 +202,8 @@ CLISetup::registerSetup("build", new class extends SetupScript
      * so a build that was interrupted goes on where it stopped, with --force too.
      * A new build starts for --force, unless it continues an unfinished one with --force, and for the meshes when their format changes.
      *
-     * build.json: format, models and textures:timestamps since when files are up to date, forced:started with --force, steps:finished ones
+     * build.json: format, models and textures:timestamps since when files are up to date, forced:started with --force, steps:finished ones,
+     *             noTexture:particle effects were left out
      */
     private function openBuild(array $todo) : bool
     {
@@ -232,6 +232,16 @@ CLISetup::registerSetup("build", new class extends SetupScript
             $this->build['textures'] = $this->build['models'];
 
         return $this->writeJson(self::STATE, $this->build);
+    }
+
+    // saved at once, so the warning also comes when the build is interrupted and continued
+    private function noteMissingTexture() : void
+    {
+        if (!empty($this->build['noTexture']))
+            return;
+
+        $this->build['noTexture'] = true;
+        $this->writeJson(self::STATE, $this->build);
     }
 
     // $type: models or textures
@@ -915,7 +925,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             if (!isset($textures[$p['tex']]))
             {
-                $this->nNoTex++;
+                $this->noteMissingTexture();
                 continue;
             }
 
@@ -979,7 +989,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             $tex = $textures[self::unpackAt('v', $m2, $r['oTex'], 2)[1]] ?? null;
             if (!$tex)
             {
-                $this->nNoTex++;
+                $this->noteMissingTexture();
                 continue;
             }
 
