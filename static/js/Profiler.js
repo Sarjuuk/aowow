@@ -4635,9 +4635,12 @@ function ProfilerInventory(_parent) {
         if (ModelViewer.showCharacter) {
             var equip = [];
             for (var i = 0, len = _data.length; i < len; ++i) {
-                var item = g_items[_getSlotItem(i)[0]];
+                var
+                    slotItem = _getSlotItem(i),
+                    item     = g_items[slotItem[0]];
+
                 if (!_data[i].nomodel && item) {
-                    equip.push([(i == 16 || i == 17) && item.jsonequip.slotbak != 14 ? _data[i].itemslots[0] : item.jsonequip.slotbak, item.jsonequip.displayid]);
+                    equip.push([(i == 16 || i == 17) && item.jsonequip.slotbak != 14 ? _data[i].itemslots[0] : item.jsonequip.slotbak, item.jsonequip.displayid, null, slotItem[2]]);
                 }
             }
 
@@ -4723,6 +4726,13 @@ function ProfilerInventory(_parent) {
                 if (equipList.length)
                     _swfModel.attachList(equipList);
             }
+        }
+    }
+
+    // aowow - custom: only the WebGL viewer shows enchantments
+    function _updateEnchantModel(slotId) {
+        if (ModelViewer.showCharacter && _slots[slotId].weapon) {
+            _updateModel(slotId);
         }
     }
 
@@ -5267,6 +5277,7 @@ function ProfilerInventory(_parent) {
 
         _parent.updateSavedChanges();
 
+        _updateEnchantModel(slotId);
         _updateIcon(slotId);
         _updateMenu(slotId);
         _updateListview();
@@ -5291,6 +5302,7 @@ function ProfilerInventory(_parent) {
 
         _parent.updateSavedChanges();
 
+        _updateEnchantModel(slotId);
         _updateIcon(slotId);
         _updateMenu(slotId);
         _updateListview();
