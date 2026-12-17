@@ -15,26 +15,32 @@ if (!CLI)
  *
  * Input (MPQ extract in setup/mpqdata/ or --datasrc, original folder names, model folders in <locale>/ or next to it):
  *   the DBCs in $dbcSourceFiles
- *   Creature/, Character/, World/, Item/ObjectComponents/, Item/TextureComponents/ (*.m2, *00.skin, *.blp) and Textures/BakedNpcTextures/ (*.blp)
+ *   Creature/, Character/, World/, Item/ObjectComponents/, Item/TextureComponents/, Spells/, Particles/ (*.m2, *00.skin, *.blp) and Textures/BakedNpcTextures/ (*.blp)
  *
  * Output:
  *   static/modelviewer/models/npc/<CreatureDisplayInfo.ID>.json
  *   static/modelviewer/models/object/<GameObjectDisplayInfo.ID>.json
  *   static/modelviewer/models/item/<ItemDisplayInfo.ID>.json     own model (weapons, helmets, ...) and/or what it looks like worn (body textures, geosets, cape)
  *   static/modelviewer/models/character/<race>-<gender>.json     playable characters with all their skins, faces, hair styles and facial features; the JS composites worn items onto their skin
- *   static/modelviewer/models/mesh/<model path>.json      geometry of the highest LOD (.skin 00), bones with one idle animation, attachment points
+ *   static/modelviewer/models/visuals.json                effect models of item visuals and the visuals of enchantments
+ *   static/modelviewer/models/mesh/<model path>.json      geometry of the highest LOD (.skin 00), bones with one idle animation, attachment points, particles, ribbons
+ *   static/modelviewer/models/build.json                  progress, see openBuild()
  *   static/modelviewer/textures2/<texture path>.png
  *
- * WMO gameobjects (large buildings, ships), particles and ribbons are not converted. Helmets on their own use the human male model.
+ * WMO gameobjects (large buildings, ships) are not converted. Helmets on their own use the human male model.
  */
 
 CLISetup::registerSetup("build", new class extends SetupScript
 {
     protected array $info = array(
-        'modelviewer' => [[], CLISetup::ARGV_PARAM, 'Convert creature, gameobject and item models from the client data for the 3D viewer (config: MODELVIEWER_3D). Runs only when named explicitly.']
+        'modelviewer'      => [[   ], CLISetup::ARGV_PARAM,    'Convert creature, gameobject and item models from the client data for the 3D viewer (config: MODELVIEWER_3D). Runs only when named explicitly.'],
+        'npc-models'       => [['1'], CLISetup::ARGV_OPTIONAL, '...creature displays'],
+        'object-models'    => [['2'], CLISetup::ARGV_OPTIONAL, '...gameobject displays'],
+        'character-models' => [['3'], CLISetup::ARGV_OPTIONAL, '...playable races and genders'],
+        'item-models'      => [['4'], CLISetup::ARGV_OPTIONAL, '...item displays and the visuals of enchantments']
     );
 
-    protected array $dbcSourceFiles = ['creaturedisplayinfo', 'creaturedisplayinfoextra', 'creaturemodeldata', 'gameobjectdisplayinfo', 'itemdisplayinfo', 'charsections', 'charhairgeosets', 'characterfacialhairstyles', 'helmetgeosetvisdata'];
+    protected array $dbcSourceFiles = ['creaturedisplayinfo', 'creaturedisplayinfoextra', 'creaturemodeldata', 'gameobjectdisplayinfo', 'itemdisplayinfo', 'charsections', 'charhairgeosets', 'characterfacialhairstyles', 'helmetgeosetvisdata', 'itemvisuals', 'itemvisualeffects', 'spellitemenchantment'];
 
     public bool $isOptional = true;
 
@@ -47,7 +53,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
         'static/modelviewer/textures2/'
     );
 
-    private const string DEST = 'static/modelviewer/';
+    private const string DEST  = 'static/modelviewer/';
+    private const string STATE = self::DEST.'models/build.json';
+
+    // increase when the content of the mesh files changes, so they are all converted again
+    private const int FORMAT = 2;
 
     // M2 texture types
     private const int TEX_HARDCODED = 0;
@@ -87,21 +97,30 @@ CLISetup::registerSetup("build", new class extends SetupScript
     private const int SEQ_EMBEDDED = 0x20;                  // keys are in the .m2, else in a separate .anim file
     private const int SEQ_ALIAS    = 0x40;
 
-    // attachment points something can be put on: shield, hands, shoulders, head, sheaths on back and hips
-    private const array ATTACHMENTS = [0, 1, 2, 5, 6, 11, 26, 27, 28, 30, 31, 32, 33];
+    // attachment points something can be put on: shield, hands, shoulders, head, sheaths on back and hips. On weapons 0 to 4 are for item visuals
+    private const array ATTACHMENTS = [0, 1, 2, 3, 4, 5, 6, 11, 26, 27, 28, 30, 31, 32, 33];
 
     // key bone IDs of the fingers: [right hand, left hand]
     private const array FINGER_BONES = [[8, 9, 10, 11, 12], [13, 14, 15, 16, 17]];
 
     private const array QUAT_NEUTRAL = [0x7FFF, 0x7FFF, 0x7FFF, 0xFFFF];        // no rotation, as packed in the .m2
+    private const int   OPAQUE       = 0x7FFF;                                  // fixed point 1.0
+
+    // emitter types; the third one, along a spline, is not used by item visuals and rare elsewhere
+    private const array EMITTERS      = [1, 2];             // rectangle, sphere
+    private const int   PARTICLE_HEAD = 0x20000;            // flag: drawn as a picture, else only as a streak
 
     // bone flags: follows the camera
     private const int BONE_BILLBOARD = 0x48;
 
     private array $meshDone  = [];                          // meshKey => bool
     private array $texDone   = [];                          // texKey => bool
-    private bool  $force     = false;
+    private array $build     = [];                          // see openBuild()
     private int   $nWriteErr = 0;                           // output files that could not be written
+
+    private array $itemDisplays = [];                       // ItemDisplayInfo.ID => row
+    private array $hairGeo      = [];                       // race => gender => hair style => geoset
+    private array $facialGeo    = [];                       // race => gender => facial hair style => geosets
 
     // the conversion reads gigabytes of client data, so a plain --build does not pull it in (nor its DBCs)
     private static function isRequested() : bool
@@ -122,28 +141,119 @@ CLISetup::registerSetup("build", new class extends SetupScript
             return true;
         }
 
-        $this->force = (bool)CLISetup::getOpt('force');
+        $steps = array_slice(array_keys($this->info), 1);
+        $todo  = array_keys(array_filter(CLISetup::getOpt(...$steps))) ?: $steps;
 
-        $hairTex = $hairGeo = $facialGeo = $furTex = [];
+        if (!$this->openBuild($todo))
+        {
+            CLI::write('[modelviewer] could not write to '.self::DEST, Log::LEVEL_ERROR);
+            return false;
+        }
+
+        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geosetId` FROM dbc_charhairgeosets ORDER BY `id`') ?: [] as $chg)
+            $this->hairGeo[$chg['raceId']][$chg['sexId']][$chg['variationId']] = $chg['geosetId'] ?: 1;
+
+        // geoset5 is the eye glow of night elves, blood elves and undead
+        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geoset1`, `geoset2`, `geoset3`, `geoset5` FROM dbc_characterfacialhairstyles') ?: [] as $cfhs)
+            $this->facialGeo[$cfhs['raceId']][$cfhs['sexId']][$cfhs['variationId']] = [100 + $cfhs['geoset1'], 300 + $cfhs['geoset2'], 200 + $cfhs['geoset3'], 1700 + max(0, $cfhs['geoset5'])];
+
+        $this->itemDisplays = DB::Aowow()->selectAssoc(
+           'SELECT `id` AS ARRAY_KEY, `leftModelName`, `rightModelName`, `leftModelTexture`, `rightModelTexture`, `geosetGroup1`, `geosetGroup2`, `geosetGroup3`, `helmetGeosetVisId1`, `helmetGeosetVisId2`,
+                   `texture1`, `texture2`, `texture3`, `texture4`, `texture5`, `texture6`, `texture7`, `texture8`, `itemVisualId`
+            FROM   dbc_itemdisplayinfo
+            ORDER BY `id`'
+        ) ?: [];
+
+        foreach ($todo as $step)
+        {
+            match ($step)
+            {
+                'npc-models'       => $this->creatures(),
+                'object-models'    => $this->objects(),
+                'character-models' => $this->characters(),
+                'item-models'      => $this->items()
+            };
+
+            if ($this->nWriteErr)
+            {
+                CLI::write('[modelviewer] '.$this->nWriteErr.' files could not be written to '.self::DEST, Log::LEVEL_ERROR);
+                return false;
+            }
+
+            $this->build['steps'] = array_values(array_unique(array_merge($this->build['steps'], [$step])));
+            if (!$this->writeJson(self::STATE, $this->build))
+                return false;
+        }
+
+        if ($open = array_diff($steps, $this->build['steps']))
+            CLI::write('[modelviewer] the files of other steps are missing or from an earlier build. Still to run: --'.implode(' --', $open), Log::LEVEL_WARN);
+        else if ($n = $this->countOutdated())
+            CLI::write('[modelviewer] '.$n.' files are from an earlier build, as the client data for them is missing now', Log::LEVEL_WARN);
+
+        return true;
+    }
+
+    /**
+     * Decides which existing files can stay. Mesh and texture files written since the build started are not converted again,
+     * so a build that was interrupted goes on where it stopped, with --force too.
+     * A new build starts for --force once the requested steps are done, and for the meshes when their format changes.
+     *
+     * build.json: format, models and textures:timestamps since when files are up to date, steps:finished ones
+     */
+    private function openBuild(array $todo) : bool
+    {
+        $old   = file_exists(self::STATE) ? json_decode(file_get_contents(self::STATE), true) : null;
+        $same  = ($old['format'] ?? 0) == self::FORMAT;
+        $force = CLISetup::getOpt('force') && (!$same || !array_diff($todo, $old['steps']));
+
+        if ($same && !$force)
+        {
+            $this->build = $old;
+            if (array_diff($todo, $old['steps']))
+                CLI::write('[modelviewer] continuing the build from '.date('Y-m-d H:i', $old['models']).', files written since then are kept', Log::LEVEL_INFO);
+            return true;
+        }
+
+        $this->build = ['format' => 0, 'models' => 0, 'textures' => $old['textures'] ?? 0, 'steps' => []];
+
+        // the start is the time of the file system, as it can differ from the one of this machine
+        if (!$this->writeJson(self::STATE, $this->build))
+            return false;
+
+        clearstatcache();
+        $this->build['format'] = self::FORMAT;
+        $this->build['models'] = filemtime(self::STATE);
+        if ($force)
+            $this->build['textures'] = $this->build['models'];
+
+        return $this->writeJson(self::STATE, $this->build);
+    }
+
+    // $type: models or textures
+    private function isUpToDate(string $file, string $type) : bool
+    {
+        return file_exists($file) && filemtime($file) >= $this->build[$type];
+    }
+
+    private function countOutdated() : int
+    {
+        $n = 0;
+        foreach (['models' => 'models', 'textures2' => 'textures'] as $dir => $type)
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::DEST.$dir, \FilesystemIterator::SKIP_DOTS)) as $file)
+                if ($file->isFile() && $file->getMTime() < $this->build[$type])
+                    $n++;
+
+        return $n;
+    }
+
+    private function creatures() : void
+    {
+        $hairTex = $furTex = [];
         foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationIndex`, `colorIndex`, `texture1` FROM dbc_charsections WHERE `baseSection` = %i AND `texture1` IS NOT NULL ORDER BY `id`', self::CHARSECTION_HAIR) ?: [] as $cs)
             $hairTex[$cs['raceId']][$cs['sexId']][$cs['variationIndex']][$cs['colorIndex']] = $cs['texture1'];
 
         foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `colorIndex`, `texture2` FROM dbc_charsections WHERE `baseSection` = %i AND `texture2` IS NOT NULL ORDER BY `id`', self::CHARSECTION_SKIN) ?: [] as $cs)
             $furTex[$cs['raceId']][$cs['sexId']][$cs['colorIndex']] = $cs['texture2'];
-
-        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geosetId` FROM dbc_charhairgeosets ORDER BY `id`') ?: [] as $chg)
-            $hairGeo[$chg['raceId']][$chg['sexId']][$chg['variationId']] = $chg['geosetId'] ?: 1;
-
-        // geoset5 is the eye glow of night elves, blood elves and undead
-        foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geoset1`, `geoset2`, `geoset3`, `geoset5` FROM dbc_characterfacialhairstyles') ?: [] as $cfhs)
-            $facialGeo[$cfhs['raceId']][$cfhs['sexId']][$cfhs['variationId']] = [100 + $cfhs['geoset1'], 300 + $cfhs['geoset2'], 200 + $cfhs['geoset3'], 1700 + max(0, $cfhs['geoset5'])];
-
-        $itemDisplays = DB::Aowow()->selectAssoc(
-           'SELECT `id` AS ARRAY_KEY, `leftModelName`, `rightModelName`, `leftModelTexture`, `rightModelTexture`, `geosetGroup1`, `geosetGroup2`, `geosetGroup3`, `helmetGeosetVisId1`, `helmetGeosetVisId2`,
-                   `texture1`, `texture2`, `texture3`, `texture4`, `texture5`, `texture6`, `texture7`, `texture8`
-            FROM   dbc_itemdisplayinfo
-            ORDER BY `id`'
-        ) ?: [];
 
         $creatureDisplays = DB::Aowow()->selectAssoc(
            'SELECT    cdi.`id` AS ARRAY_KEY, cmd.`modelName`, cdi.`creatureModelScale`, cdi.`skin1`, cdi.`skin2`, cdi.`skin3`,
@@ -189,7 +299,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 if (($f = $furTex[$race][$sex][$cd['skinId']] ?? null) && ($t = $this->convertTexture($f)))
                     $tex[self::TEX_FUR] = $t;
 
-                $geo = array_merge([0, $hairGeo[$race][$sex][$hairStyle] ?? 1], $facialGeo[$race][$sex][$cd['facialHairId']] ?? [101, 301, 201]);
+                $geo = array_merge([0, $this->hairGeo[$race][$sex][$hairStyle] ?? 1], $this->facialGeo[$race][$sex][$cd['facialHairId']] ?? [101, 301, 201]);
             }
 
             $out = ['mesh' => $mesh, 'tex' => (object)$tex, 'scale' => round($cd['creatureModelScale'], 3)];
@@ -206,7 +316,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 foreach (self::NPC_ITEM_SLOTS as $i => $slot)
                 {
                     $itemId = $cd['npcItemDisplay'.($i + 1)];
-                    $idi    = $itemDisplays[$itemId] ?? null;
+                    $idi    = $this->itemDisplays[$itemId] ?? null;
                     if ($idi && (isset($out['look']) || $slot == INVTYPE_TABARD || $idi['geosetGroup1'] || $idi['geosetGroup2'] || $idi['geosetGroup3'] || $idi['leftModelName'] || $idi['rightModelName'] || $idi['leftModelTexture']))
                         $out['worn'][] = [$slot, $itemId];
                 }
@@ -219,7 +329,10 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 CLI::write(' - '.($nOk + $nSkip).'/'.$total, Log::LEVEL_ALWAYS, true, true);
         }
         CLI::write('[modelviewer] creature displays: '.$nOk.' written, '.$nSkip.' without model data', Log::LEVEL_OK);
+    }
 
+    private function objects() : void
+    {
         $nOk = $nSkip = 0;
         $objectModels = DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, `modelName` FROM dbc_gameobjectdisplayinfo ORDER BY `id`') ?: [];
         CLI::write('[modelviewer] converting '.count($objectModels).' gameobject displays');
@@ -235,14 +348,17 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $nOk++;
         }
         CLI::write('[modelviewer] gameobject displays: '.$nOk.' written, '.$nSkip.' without model data or WMO', Log::LEVEL_OK);
+    }
 
-        $this->convertCharacters($hairGeo, $facialGeo);
+    private function items() : void
+    {
+        $visuals = $this->convertVisuals();
 
         $helmetVis = DB::Aowow()->selectAssoc('SELECT `id` AS ARRAY_KEY, `hideGeoset1`, `hideGeoset2`, `hideGeoset3`, `hideGeoset4`, `hideGeoset5` FROM dbc_helmetgeosetvisdata') ?: [];
 
         $nOk = $nSkip = 0;
-        CLI::write('[modelviewer] converting '.count($itemDisplays).' item displays');
-        foreach ($itemDisplays as $id => $idi)
+        CLI::write('[modelviewer] converting '.count($this->itemDisplays).' item displays');
+        foreach ($this->itemDisplays as $id => $idi)
         {
             $out = [];
 
@@ -261,6 +377,8 @@ CLISetup::registerSetup("build", new class extends SetupScript
                         $tex[self::TEX_ITEM] = $t;
 
                     $out += ['mesh' => $mesh, 'tex' => (object)$tex, 'scale' => 1];
+                    if (isset($visuals[$idi['itemVisualId']]))
+                        $out['visual'] = $idi['itemVisualId'];
 
                     if ($dir == 'Shoulder' && $idi['leftModelName'] && $idi['rightModelName'] && ($right = $this->convertMesh('Item/ObjectComponents/Shoulder/'.self::modelName($idi['rightModelName']))))
                     {
@@ -327,21 +445,43 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $nOk++;
 
             if (($nOk + $nSkip) % 1000 == 0)
-                CLI::write(' - '.($nOk + $nSkip).'/'.count($itemDisplays), Log::LEVEL_ALWAYS, true, true);
+                CLI::write(' - '.($nOk + $nSkip).'/'.count($this->itemDisplays), Log::LEVEL_ALWAYS, true, true);
         }
         CLI::write('[modelviewer] item displays: '.$nOk.' written, '.$nSkip.' without model or textures', Log::LEVEL_OK);
+    }
 
-        if ($this->nWriteErr)
+    // glows and other effects on weapons
+    /** @return array ItemVisuals.ID => mesh key or null per attachment point 0 to 4 */
+    private function convertVisuals() : array
+    {
+        $effects = $visuals = $enchants = $missing = [];
+        foreach (DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, `modelName` FROM dbc_itemvisualeffects') ?: [] as $id => $model)
+            if ($model && !($effects[$id] = $this->convertMesh($model)))
+                $missing[$id] = $model;
+
+        foreach (DB::Aowow()->selectAssoc('SELECT `id` AS ARRAY_KEY, `visualEffectId1`, `visualEffectId2`, `visualEffectId3`, `visualEffectId4`, `visualEffectId5` FROM dbc_itemvisuals') ?: [] as $id => $ids)
         {
-            CLI::write('[modelviewer] '.$this->nWriteErr.' files could not be written to '.self::DEST, Log::LEVEL_ERROR);
-            return false;
+            // some rows contain numbers that are no effects
+            $models = array_map(fn($x) => $effects[$x] ?? null, array_values($ids));
+            if (array_filter($models))
+                $visuals[$id] = $models;
         }
 
-        return true;
+        foreach (DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, `itemVisualId` FROM dbc_spellitemenchantment WHERE `itemVisualId` > 0') ?: [] as $id => $visualId)
+            if (isset($visuals[$visualId]))
+                $enchants[$id] = $visualId;
+
+        if (count($missing) * 2 > count($effects))
+            CLI::write('[modelviewer] '.count($missing).' of '.count($effects).' effect models for item visuals are missing. Is Spells/ extracted?', Log::LEVEL_WARN);
+
+        if ($this->writeJson(self::DEST.'models/visuals.json', ['visuals' => (object)$visuals, 'enchants' => (object)$enchants]))
+            CLI::write('[modelviewer] item visuals: '.count($visuals).' written, used by '.count($enchants).' enchantments', Log::LEVEL_OK);
+
+        return $visuals;
     }
 
     // playable races and genders with every look a character can have, to put worn items on
-    private function convertCharacters(array $hairGeo, array $facialGeo) : void
+    private function characters() : void
     {
         $sections = [];
         foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `baseSection`, `variationIndex`, `colorIndex`, `texture1`, `texture2`, `texture3` FROM dbc_charsections WHERE `raceId` IN %in ORDER BY `id`', array_keys(self::CHAR_RACES)) ?: [] as $cs)
@@ -375,7 +515,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                         $out['faces'][$style][$color] = [$tex($t[0]), $tex($t[1])];
 
                 // by style: geosets and, by hair color, lower and upper half of the face
-                foreach ($facialGeo[$race][$sex] ?? [] as $style => $geosets)
+                foreach ($this->facialGeo[$race][$sex] ?? [] as $style => $geosets)
                 {
                     $out['facial'][$style] = ['geosets' => $geosets, 'tex' => []];
                     foreach ($s[self::CHARSECTION_FACIAL][$style] ?? [] as $color => $t)
@@ -384,7 +524,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 }
 
                 // by style: geoset and, by hair color, hair and the scalp on the lower and upper half of the face
-                foreach ($hairGeo[$race][$sex] ?? [] as $style => $geoset)
+                foreach ($this->hairGeo[$race][$sex] ?? [] as $style => $geoset)
                 {
                     $out['hair'][$style] = ['geoset' => $geoset, 'tex' => []];
                     foreach ($s[self::CHARSECTION_HAIR][$style] ?? [] as $color => $t)
@@ -435,7 +575,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $this->meshDone[$key] = false;
 
         $out = self::DEST.'models/mesh/'.$key.'.json';
-        if (!$this->force && file_exists($out))
+        if ($this->isUpToDate($out, 'models'))
         {
             $this->meshDone[$key] = true;
             return $key;
@@ -473,7 +613,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
     /**
      * @param int[] $idleAnims animations to look for, best first
-     * @return ?array mesh data for the JSON file, null when the model has no usable geometry
+     * @return ?array mesh data for the JSON file, null when the model has neither geometry nor particles
      * @throws \UnexpectedValueException when a count or offset points outside the file
      */
     private function parseMesh(string $m2, string $skin, array $idleAnims) : ?array
@@ -503,14 +643,33 @@ CLISetup::registerSetup("build", new class extends SetupScript
         for ($i = 0; $i < $nMat; $i++)
             $materials[] = array_values(self::unpackAt('v2', $m2, $oMat + $i * 4, 4));
 
+        [$nSeq, $oSeq] = $arr($m2, 0x1C);
+        $sequences = [];
+        for ($i = 0; $i < $nSeq; $i++)
+            $sequences[] = self::unpackAt('vid/vvariation/Vlength/x4/Vflags/vfrequency/x10/Vblend/x30/valias', $m2, $oSeq + $i * 64, 64);
+
+        $idle = null;
+        foreach ($idleAnims as $animId)
+            if (($idle = self::findSequence($sequences, $animId)) !== null)
+                break;
+
         // skin profile
         [$nSV,  $oSV]  = $arr($skin, 0x04);
         [$nIdx, $oIdx] = $arr($skin, 0x0C);
         [$nSub, $oSub] = $arr($skin, 0x1C);
         [$nBat, $oBat] = $arr($skin, 0x24);
 
+        // many effects consist only of particles
+        $rig = fn(array $w, array $vb) : array => $this->parseRig($m2, $sequences, $idle, $w, $vb, array_column($textures, 'file'), $materials);
         if (!$nSV || !$nIdx)
-            return null;
+        {
+            $out = $rig([], []);
+            if (empty($out['particles']) && empty($out['ribbons']))
+                return null;
+
+            $box = array_map(fn($x) => round($x, 3), array_values(self::unpackAt('g6', $m2, 0xA0, 24)));
+            return ['v' => [], 'n' => [], 'uv' => [], 'i' => [], 'b' => [], 'tex' => $textures, 'box' => array_chunk($box, 3)] + $out;
+        }
 
         $pos = $nrm = $uv = $weights = $vBones = [];
         $min = [INF, INF, INF];
@@ -545,12 +704,12 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $batches = [];
         for ($i = 0; $i < $nBat; $i++)
         {
-            $b = self::unpackAt('Cflags/cprio/vshader/vsub/vgeoIdx/vcolor/vmat/vlayer/vtexCount/vtexCombo', $skin, $oBat + $i * 24, 24);
+            $b = self::unpackAt('Cflags/cprio/vshader/vsub/vgeoIdx/vcolor/vmat/vlayer/vtexCount/vtexCombo/vcoordCombo/vweightCombo/vuvCombo', $skin, $oBat + $i * 24, 24);
             if (!($sm = $submeshes[$b['sub']] ?? null))
                 continue;
 
             [$matFlags, $blend] = $materials[$b['mat']] ?? [0, 0];
-            $batches[] = array(
+            $batch = array(
                 's' => $sm['iStart'] + ($sm['level'] << 16),
                 'c' => $sm['iCount'],
                 'g' => $sm['id'],
@@ -560,6 +719,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 'l' => $b['layer'],
                 'p' => $b['prio']
             );
+
+            if ($tracks = $this->parseBatchTracks($m2, $idle, $b['color'], $b['weightCombo'], $b['uvCombo']))
+                $batch += $tracks;
+
+            $batches[] = $batch;
         }
 
         // triangle indices point into the skin's vertex list, not the M2's
@@ -575,34 +739,25 @@ CLISetup::registerSetup("build", new class extends SetupScript
             'b'   => $batches,
             'tex' => $textures,
             'box' => [array_map(fn($x) => round($x, 3), $min), array_map(fn($x) => round($x, 3), $max)]
-        ) + $this->parseRig($m2, $idleAnims, $weights, $vBones);
+        ) + $rig($weights, $vBones);
     }
 
     /**
      * Bones with the keys of one idle animation. Models that never move get no bones.
      *
+     * @param array[] $sequences all animations; $idle: the one to use
      * @param int[] $weights 4 bone weights per vertex
      * @param int[] $vBones  4 bone indices per vertex
-     * @return array [w:vertex weights, wb:vertex bones, bones:[[parent, flags, pivot, translation, rotation, scale]], len:ms, blend:ms, gs:[ms], grip:[right, left], att:[attachmentId => [bone, position]]]
+     * @return array [w:vertex weights, wb:vertex bones, bones:[[parent, flags, pivot, translation, rotation, scale]], len:ms, blend:ms, gs:[ms], grip:[right, left], att:[attachmentId => [bone, position]], particles: see parseParticles(), ribbons: see parseRibbons()]
      * @throws \UnexpectedValueException when a count or offset points outside the file
      */
-    private function parseRig(string $m2, array $idleAnims, array $weights, array $vBones) : array
+    private function parseRig(string $m2, array $sequences, ?int $idle, array $weights, array $vBones, array $textures, array $materials) : array
     {
         $arr = fn(int $o) : array => array_values(self::unpackAt('V2', $m2, $o, 8));
 
         [$nGlobal, $oGlobal] = $arr(0x14);
-        [$nSeq,    $oSeq]    = $arr(0x1C);
         [$nBones,  $oBones]  = $arr(0x2C);
         [$nAtt,    $oAtt]    = $arr(0xF0);
-
-        $sequences = [];
-        for ($i = 0; $i < $nSeq; $i++)
-            $sequences[] = self::unpackAt('vid/vvariation/Vlength/x4/Vflags/vfrequency/x10/Vblend/x30/valias', $m2, $oSeq + $i * 64, 64);
-
-        $idle = $closed = null;
-        foreach ($idleAnims as $animId)
-            if (($idle = self::findSequence($sequences, $animId)) !== null)
-                break;
 
         $closed = self::findSequence($sequences, self::ANIM_HANDS_CLOSED);
 
@@ -630,19 +785,27 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $attachments[$a['id']] ??= [$a['bone'], [round($a['p1'], 4), round($a['p2'], 4), round($a['p3'], 4)]];
         }
 
-        // keep what moves a vertex or an attachment point
+        $particles = $this->parseParticles($m2, $idle, $textures);
+        $ribbons   = $this->parseRibbons($m2, $idle, $textures, $materials);
+
+        // keep what moves a vertex, an attachment point or an emitter
         $used = [];
-        foreach (array_merge(array_keys(array_count_values($vBones)), array_column($attachments, 0)) as $i)
+        foreach (array_merge(array_keys(array_count_values($vBones)), array_column($attachments, 0), array_column($particles, 'bone'), array_column($ribbons, 'bone')) as $i)
             for (; $i >= 0 && !isset($used[$i]); $i = $bones[$i][0])
             {
                 if (!isset($bones[$i]))
-                    throw new \UnexpectedValueException('vertex uses missing bone '.$i);
+                    throw new \UnexpectedValueException('missing bone '.$i);
 
                 $used[$i] = true;
             }
 
-        if (!$attachments && !array_filter(array_keys($used), fn($i) => ($bones[$i][1] & self::BONE_BILLBOARD) || $bones[$i][3] || $bones[$i][4] || $bones[$i][5]))
-            return [];
+        $timing = array(
+            'len' => $idle !== null ? $sequences[$idle]['length'] : 0,
+            'gs'  => $nGlobal ? array_values(self::unpackAt('V'.$nGlobal, $m2, $oGlobal, 4 * $nGlobal)) : []
+        );
+
+        if (!$attachments && !$particles && !$ribbons && !array_filter(array_keys($used), fn($i) => ($bones[$i][1] & self::BONE_BILLBOARD) || $bones[$i][3] || $bones[$i][4] || $bones[$i][5]))
+            return $timing;
 
         ksort($used);
         $newIdx = array_flip(array_keys($used));
@@ -666,13 +829,11 @@ CLISetup::registerSetup("build", new class extends SetupScript
             }
         }
 
-        $out = array(
+        $out = $timing + array(
             'w'     => $weights,
             'wb'    => array_map(fn($x) => $newIdx[$x], $vBones),
             'bones' => [],
-            'len'   => $idle !== null ? $sequences[$idle]['length'] : 0,
-            'blend' => $idle !== null ? $sequences[$idle]['blend']  : 0,
-            'gs'    => $nGlobal ? array_values(self::unpackAt('V'.$nGlobal, $m2, $oGlobal, 4 * $nGlobal)) : []
+            'blend' => $idle !== null ? $sequences[$idle]['blend'] : 0
         );
 
         foreach ($used as $i => $_)
@@ -687,7 +848,163 @@ CLISetup::registerSetup("build", new class extends SetupScript
         if ($attachments)
             $out['att'] = (object)array_map(fn($a) => [$newIdx[$a[0]], $a[1]], $attachments);
 
+        foreach (['particles' => $particles, 'ribbons' => $ribbons] as $k => $emitters)
+            if ($emitters)
+                $out[$k] = array_map(fn($e) => ['bone' => $newIdx[$e['bone']]] + $e, $emitters);
+
         return $out;
+    }
+
+    /**
+     * What changes the look of a batch over time.
+     *
+     * @return array [rgb:color, a:[alpha tracks], uv:texture translation], see parseTrack(); each only when it has an effect
+     * @throws \UnexpectedValueException when a count or offset points outside the file
+     */
+    private function parseBatchTracks(string $m2, ?int $idle, int $color, int $weightCombo, int $uvCombo) : array
+    {
+        $arr    = fn(int $o) : array => array_values(self::unpackAt('V2', $m2, $o, 8));
+        $lookup = function (int $o, int $i) use ($m2, $arr) : int
+        {
+            [$n, $ofs] = $arr($o);
+            return $i < $n ? self::unpackAt('v', $m2, $ofs + $i * 2, 2)[1] : 0xFFFF;
+        };
+
+        $out = $alpha = [];
+
+        [$n, $o] = $arr(0x48);
+        if ($color < $n)
+        {
+            $out['rgb'] = $this->parseTrack($m2, $o + $color * 40, $idle, 'g3', 12, [1, 1, 1]);
+            $alpha[]    = $this->parseTrack($m2, $o + $color * 40 + 20, $idle, 'v', 2, [self::OPAQUE]);
+        }
+
+        [$n, $o] = $arr(0x58);
+        if (($i = $lookup(0x90, $weightCombo)) < $n)
+            $alpha[] = $this->parseTrack($m2, $o + $i * 20, $idle, 'v', 2, [self::OPAQUE]);
+
+        [$n, $o] = $arr(0x60);
+        if (($i = $lookup(0x98, $uvCombo)) < $n)
+            $out['uv'] = $this->parseTrack($m2, $o + $i * 60, $idle, 'g3', 12, [0, 0, 0]);
+
+        $out['a'] = array_values(array_filter($alpha));
+
+        return array_filter($out);
+    }
+
+    /**
+     * @param (?string)[] $textures texture key per texture of the model
+     * @return array[] emitters with values that differ from 0 (on:1) as tracks, see parseTrack(), and the changes over the life of a particle as [times 0 to 1, values]
+     * @throws \UnexpectedValueException when a count or offset points outside the file
+     */
+    private function parseParticles(string $m2, ?int $idle, array $textures) : array
+    {
+        [$n, $o] = array_values(self::unpackAt('V2', $m2, 0x128, 8));
+
+        $out = [];
+        for ($i = 0; $i < $n; $i++, $o += 476)
+        {
+            $p = self::unpackAt('Vid/Vflags/g3pos/vbone/vtex/x16/Cblend/Ctype/x6/vrows/vcols', $m2, $o, 0x34);
+            if (!in_array($p['type'], self::EMITTERS) || !isset($textures[$p['tex']]))
+                continue;
+
+            $e = array(
+                'bone'  => $p['bone'],
+                'pos'   => [round($p['pos1'], 4), round($p['pos2'], 4), round($p['pos3'], 4)],
+                'flags' => $p['flags'],
+                'tex'   => $textures[$p['tex']],
+                'blend' => $p['blend'],
+                'type'  => $p['type'],
+                'grid'  => [max(1, $p['rows']), max(1, $p['cols'])]
+            );
+
+            foreach (['speed' => 0x34, 'speedVar' => 0x48, 'vRange' => 0x5C, 'hRange' => 0x70, 'gravity' => 0x84, 'life' => 0x98, 'rate' => 0xB0, 'length' => 0xC8, 'width' => 0xDC, 'zSource' => 0xF0] as $k => $ofs)
+                if ($t = $this->parseTrack($m2, $o + $ofs, $idle, 'g', 4, [0]))
+                    $e[$k] = $t;
+
+            if ($t = $this->parseTrack($m2, $o + 0x1C8, $idle, 'C', 1, [1]))
+                $e['on'] = $t;
+
+            if (empty($e['life']) || empty($e['rate']))
+                continue;
+
+            $e['color'] = $this->parseLifeTrack($m2, $o + 0x104, 'g3', 12, 255);
+            $e['alpha'] = $this->parseLifeTrack($m2, $o + 0x114, 'v',   2, self::OPAQUE);
+            $e['scale'] = $this->parseLifeTrack($m2, $o + 0x124, 'g2',  8, 1);
+            $e['cell']  = $this->parseLifeTrack($m2, $o + ($p['flags'] & self::PARTICLE_HEAD ? 0x13C : 0x14C), 'v', 2, 1);
+
+            foreach (['lifeVar' => 0xAC, 'rateVar' => 0xC4, 'scaleVar' => 0x134, 'tail' => 0x15C, 'twinkleSpeed' => 0x160, 'twinkle' => 0x164, 'twinkleMin' => 0x168, 'twinkleMax' => 0x16C, 'drag' => 0x174, 'angle' => 0x178, 'angleVar' => 0x17C, 'spin' => 0x180, 'spinVar' => 0x184] as $k => $ofs)
+                $e[$k] = round(self::unpackAt('g', $m2, $o + $ofs, 4)[1], 4);
+
+            // push along a vector for the first seconds
+            $wind = array_map(fn($x) => round($x, 4), array_values(self::unpackAt('g4', $m2, $o + 0x1A0, 16)));
+            if ($wind[3] && array_filter(array_slice($wind, 0, 3)))
+                $e['wind'] = $wind;
+
+            $out[] = array_filter($e, fn($x) => $x !== null && $x !== 0.0);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param (?string)[] $textures  texture key per texture of the model
+     * @param array[]     $materials [flags, blend mode]
+     * @return array[] bands drawn behind a moving bone
+     * @throws \UnexpectedValueException when a count or offset points outside the file
+     */
+    private function parseRibbons(string $m2, ?int $idle, array $textures, array $materials) : array
+    {
+        [$n, $o] = array_values(self::unpackAt('V2', $m2, 0x120, 8));
+
+        $out = [];
+        for ($i = 0; $i < $n; $i++, $o += 176)
+        {
+            $r   = self::unpackAt('Vid/Vbone/g3pos/VnTex/VoTex/VnMat/VoMat', $m2, $o, 0x24);
+            $end = self::unpackAt('gperSec/glife/ggravity', $m2, $o + 0x74, 12);
+            if (!$r['nTex'] || !$r['nMat'] || $end['perSec'] <= 0 || $end['life'] <= 0)
+                continue;
+
+            $tex = $textures[self::unpackAt('v', $m2, $r['oTex'], 2)[1]] ?? null;
+            if (!$tex)
+                continue;
+
+            $out[] = array_filter(array(
+                'bone'    => $r['bone'],
+                'pos'     => [round($r['pos1'], 4), round($r['pos2'], 4), round($r['pos3'], 4)],
+                'tex'     => $tex,
+                'blend'   => $materials[self::unpackAt('v', $m2, $r['oMat'], 2)[1]][1] ?? 0,
+                'perSec'  => round($end['perSec'], 4),
+                'life'    => round($end['life'], 4),
+                'gravity' => round($end['gravity'], 4),
+                'rgb'     => $this->parseTrack($m2, $o + 0x24, $idle, 'g3', 12, [1, 1, 1]),
+                'a'       => $this->parseTrack($m2, $o + 0x38, $idle, 'v', 2, [self::OPAQUE]),
+                'above'   => $this->parseTrack($m2, $o + 0x4C, $idle, 'g', 4, [0]),
+                'below'   => $this->parseTrack($m2, $o + 0x60, $idle, 'g', 4, [0]),
+                'on'      => $this->parseTrack($m2, $o + 0x98, $idle, 'C', 1, [1])
+            ), fn($x) => $x !== null);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return ?array [times 0 to 1, values (flat)], null without keys
+     * @throws \UnexpectedValueException when a count or offset points outside the file
+     */
+    private function parseLifeTrack(string $m2, int $offset, string $format, int $size, int $one) : ?array
+    {
+        ['nt' => $nt, 'ot' => $ot, 'nv' => $nv, 'ov' => $ov] = self::unpackAt('Vnt/Vot/Vnv/Vov', $m2, $offset, 16);
+        if (!$nt || $nt != $nv)
+            return null;
+
+        $times  = array_map(fn($x) => round($x / self::OPAQUE, 4), array_values(self::unpackAt('v'.$nt, $m2, $ot, 2 * $nt)));
+        $values = [];
+        for ($i = 0; $i < $nv; $i++)
+            foreach (self::unpackAt($format, $m2, $ov + $i * $size, $size) as $x)
+                $values[] = round($x / $one, 4);
+
+        return [$times, $values];
     }
 
     // Of the variations of an animation the client picks one at random after each pass. Take the one it shows most.
@@ -762,7 +1079,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $this->texDone[$key] = false;
 
         $out = self::DEST.'textures2/'.$key.'.png';
-        if (!$this->force && file_exists($out))
+        if ($this->isUpToDate($out, 'textures'))
         {
             $this->texDone[$key] = true;
             return $key;
