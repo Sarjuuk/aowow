@@ -2,7 +2,7 @@
  * WebGL viewer for the files written by `php aowow --build=modelviewer`.
  * Loaded only when the config MODELVIEWER_3D is enabled. Shows the model of the current page below Quick Facts
  * and replaces ModelViewer.show() (the "View in 3D" button) with a larger view of the same model.
- * Models are drawn in their bind pose (no animations).
+ * Models play one idle animation in a loop. Characters and humanoid NPCs wear their equipment.
  */
 
 (function ()
@@ -19,6 +19,7 @@
         BLEND_MOD2X    = 6,
 
         MAT_UNLIT      = 0x01,
+        MAT_TWO_SIDED  = 0x04,
 
         TEX_HARDCODED  = 0,
 
@@ -42,17 +43,39 @@
         RG_LEG_UPPER   = 5,
         RG_FACE_UPPER  = [0, 160, 128, 32],
         RG_FACE_LOWER  = [0, 192, 128, 64],
-        FOV            = Math.PI / 4;
+        FOV            = Math.PI / 4,
+        YAW_CHARACTER  = 0.45,                              // slightly from the side, else a weapon in the hand is only seen from its tip
+
+        // inventory type => attachment point of the item in use: shield arm, right hand, left hand
+        HELD_AT        = { 13: 1, 14: 0, 15: 2, 17: 1, 21: 1, 22: 2, 23: 2, 25: 1, 26: 1 },
+        // sheathe type => [main hand, off hand] attachment points; other types are not visible when put away
+        SHEATHED_AT    = { 1: [26, 27], 2: [30, 31], 3: [32, 33], 4: [28, 28] },
+        ATT_SHOULDER_R = 5,
+        ATT_SHOULDER_L = 6,
+        ATT_HEAD       = 11,
+
+        // body textures, bottom to top
+        LAYERS         = [4, 7, 8, 5, 20, 19, 6, 9, 10],
+        LAYERS_SKIRT   = [4, 8, 7, 5, 20, 19, 6, 9, 10],    // leg armor with a skirt covers the boots
+
+        CLASS_DK       = 6,
+
+        BONE_NO_PARENT_POS   = 0x01,
+        BONE_NO_PARENT_SCALE = 0x02,
+        BONE_NO_PARENT_ROT   = 0x04,
+        BONE_BILLBOARD       = 0x08,
+        BONE_BILLBOARD_Z     = 0x40;
 
     var VS = [
         'attribute vec3 aPos;',
         'attribute vec3 aNrm;',
         'attribute vec2 aUv;',
         'uniform mat4 uMvp;',
+        'uniform mat4 uModel;',
         'varying vec3 vNrm;',
         'varying vec2 vUv;',
         'void main() {',
-        '    vNrm = aNrm;',
+        '    vNrm = mat3(uModel) * aNrm;',
         '    vUv = aUv;',
         '    gl_Position = uMvp * vec4(aPos, 1.0);',
         '}'
@@ -132,23 +155,95 @@
         });
     }
 
-    // geoset group => submesh id for the slot an item is worn in (wowdev.wiki ItemDisplayInfo geosetGroup)
-    function wornGeosets(slot, g)
+    // Geoset group => submesh id of everything worn together (wowdev.wiki ItemDisplayInfo geosetGroup).
+    // items: inventory type => item file
+    function wornGeosets(items)
     {
-        switch (slot)
+        var geo = function (slot) { return items[slot] && items[slot].wear ? items[slot].wear.geosets : null; },
+            r   = {},
+            g, skirt = 0;
+
+        if (g = geo(4))                                     // shirt
         {
-            case 10: return { 4: 401 + g[0] };                                      // gloves
-            case 8:  return { 5: 501 + g[0] };                                      // boots
-            case 4:
-            case 5:
-            case 20: return { 8: 801 + g[0], 10: 1001 + g[1], 13: 1301 + g[2] };   // sleeves, doublet, robe
-            case 7:  return { 9: 901 + g[1], 13: 1301 + g[2] };                     // knee pads, trousers or robe
-            case 6:  return { 18: 1801 + g[0] };                                    // belt
-            case 19: return { 12: 1202 };                                           // tabard
-            case 16: return { 15: g[0] ? 1501 + g[0] : 1502 };                      // cape
+            r[8]  = 801  + g[0];
+            r[10] = 1001 + g[1];
         }
 
-        return {};
+        if (g = geo(5) || geo(20))                          // chest, robe
+        {
+            r[8]  = 801  + g[0];
+            r[10] = 1001 + g[1];
+            skirt = g[2];
+        }
+
+        if (g = geo(7))                                     // legs: trousers, knee pads
+        {
+            r[11] = 1101 + g[0];
+            r[9]  = 901  + g[1];
+            skirt = skirt || g[2];
+        }
+
+        if (g = geo(8))                                     // boots
+            r[5] = 501 + g[0];
+
+        if (g = geo(10))                                    // gloves; long ones go over the sleeves
+        {
+            r[4] = 401 + g[0];
+            if (g[0])
+                r[8] = 801;
+        }
+
+        if (g = geo(6))                                     // belt
+            r[18] = 1801 + g[0];
+
+        if (items[19])                                      // tabard
+            r[12] = 1202;
+
+        if (items[16])                                      // cape
+            r[15] = (g = geo(16)) && g[0] ? 1501 + g[0] : 1502;
+
+        if (skirt)                                          // replaces the legs and what is worn on them
+        {
+            r[13] = 1301 + skirt;
+            r[5]  = r[9] = r[11] = r[12] = 0;
+        }
+
+        return r;
+    }
+
+    // Submesh ids to draw for a character model, one per geoset group.
+    // look: submesh ids of hair and facial features; worn: result of wornGeosets(); hide: helmet race masks by [hair, 1xx, 2xx, 3xx, ears]
+    function visibleGeosets(mesh, look, worn, hide, race)
+    {
+        var has    = {},
+            want   = { 7: 702 },
+            r      = { 0: 1 },
+            hidden = function (i) { return hide && (hide[i] >> race) & 1; };
+
+        mesh.b.forEach(function (b) { has[b.g] = 1; });
+        look.forEach(function (id) { if (id) want[Math.floor(id / 100)] = id; });
+
+        if (hidden(0)) want[0] = 1;                         // scalp without hair
+        if (hidden(1)) want[1] = 101;
+        if (hidden(2)) want[2] = 201;
+        if (hidden(3)) want[3] = 301;
+        if (hidden(4)) want[7] = 701;
+
+        for (var g in worn)
+            want[g] = worn[g];
+
+        for (var id in has)
+        {
+            g = Math.floor(id / 100);
+            if (want[g] === undefined)
+                want[g] = g * 100 + 1;
+        }
+
+        for (g in want)
+            if (want[g])
+                r[has[want[g]] ? want[g] : g * 100 + 1] = 1;
+
+        return r;
     }
 
     var curChar = null;                                     // current choice, kept in memory too as storage can refuse writes
@@ -213,20 +308,293 @@
     function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
     function norm(a)     { var l = Math.sqrt(dot(a, a)) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 
-    // character models: explicit geosets for hair/facial groups (0..3), worn items per group, else first variant of the group
-    function geosetVisible(id, geosets, groups)
+    /* skeletons; transforms are 3 axes and a position: [x0 x1 x2  y0 y1 y2  z0 z1 z2  p0 p1 p2] */
+
+    var IDENTITY = [1, 0, 0,  0, 1, 0,  0, 0, 1,  0, 0, 0];
+
+    function transform(m, x, y, z)
     {
-        if (!geosets)
-            return true;
+        return [m[0] * x + m[3] * y + m[6] * z + m[9], m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]];
+    }
 
-        var group = Math.floor(id / 100);
-        if (groups && groups[group] != null && group > 0)
-            return id == groups[group];
+    function combine(a, b)
+    {
+        var r = [], p = transform(a, b[9], b[10], b[11]);
+        for (var c = 0; c < 9; c += 3)
+            for (var i = 0; i < 3; i++)
+                r[c + i] = a[i] * b[c] + a[3 + i] * b[c + 1] + a[6 + i] * b[c + 2];
+        r[9] = p[0]; r[10] = p[1]; r[11] = p[2];
+        return r;
+    }
 
-        if (id < 400)
-            return geosets.indexOf(id) != -1;
+    function axis(m, c)  { return [m[c * 3], m[c * 3 + 1], m[c * 3 + 2]]; }
+    function toMat4(m)   { return [m[0], m[1], m[2], 0,  m[3], m[4], m[5], 0,  m[6], m[7], m[8], 0,  m[9], m[10], m[11], 1]; }
 
-        return id % 100 == 1;
+    // list of quaternions, packed as uint16 like in the M2
+    function unpackQuats(v)
+    {
+        var r = v.map(function (x) { return (x > 0x7FFF ? x - 0x8000 : x - 0x7FFF) / 0x7FFF; });
+        for (var i = 0; i < r.length; i += 4)
+        {
+            var l = Math.sqrt(r[i] * r[i] + r[i + 1] * r[i + 1] + r[i + 2] * r[i + 2] + r[i + 3] * r[i + 3]) || 1;
+            for (var k = i; k < i + 4; k++)
+                r[k] /= l;
+        }
+
+        return r;
+    }
+
+    // value of a track at a time; before the first and after the last key the value stays
+    function sample(track, time, out)
+    {
+        var t = track.t, v = track.v, n = track.n, last = t.length - 1, i = 0, f = 0, j, k;
+
+        if (time >= t[last])
+            i = last;
+        else if (time > t[0])
+        {
+            var hi = last;
+            while (hi - i > 1)
+            {
+                j = (i + hi) >> 1;
+                if (t[j] <= time) i = j; else hi = j;
+            }
+
+            if (!track.step)
+                f = (time - t[i]) / (t[i + 1] - t[i]);
+        }
+
+        i *= n;
+        if (!f)
+        {
+            for (k = 0; k < n; k++)
+                out[k] = v[i + k];
+            return out;
+        }
+
+        for (k = 0; k < n; k++)
+            out[k] = v[i + n + k];
+
+        return blend(v, i, out, f, n);
+    }
+
+    // out = a..out at f; 4 components are a rotation
+    function blend(a, o, out, f, n)
+    {
+        var k, l = 0, sign = 1;
+        if (n == 4 && a[o] * out[0] + a[o + 1] * out[1] + a[o + 2] * out[2] + a[o + 3] * out[3] < 0)
+            sign = -1;
+
+        for (k = 0; k < n; k++)
+            out[k] = a[o + k] * (1 - f) + out[k] * f * sign;
+
+        if (n == 4)
+        {
+            for (k = 0; k < 4; k++)
+                l += out[k] * out[k];
+            l = Math.sqrt(l) || 1;
+            for (k = 0; k < 4; k++)
+                out[k] /= l;
+        }
+
+        return out;
+    }
+
+    function getRig(mesh)
+    {
+        if (mesh.rig || !mesh.bones)
+            return mesh.rig;
+
+        var rig  = { bones: [], len: mesh.len, fade: 0, gs: mesh.gs, moves: false, faces: false, grip: mesh.grip || [] },
+            size = Math.sqrt(dot(sub(mesh.box[1], mesh.box[0]), sub(mesh.box[1], mesh.box[0]))),
+            gap  = false;
+
+        var track = function (tr, n)
+        {
+            if (!tr)
+                return null;
+
+            var r = { n: n, gs: tr[0], t: tr[1], v: n == 4 ? unpackQuats(tr[2]) : tr[2], step: !!tr[3] };
+            if (r.t.length > 1)
+            {
+                rig.moves = true;
+
+                if (r.gs < 0)
+                {
+                    var a = sample(r, 0, []), b = sample(r, rig.len, []);
+                    if (n == 4)
+                        gap = gap || Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) < 1 - 1e-6;    // 0.16 degrees
+                    else
+                        for (var k = 0; k < 3; k++)
+                            gap = gap || Math.abs(a[k] - b[k]) > 0.0005 * size;
+                }
+            }
+
+            return r;
+        };
+
+        mesh.bones.forEach(function (b)
+        {
+            rig.bones.push({ parent: b[0], flags: b[1], pivot: b[2], pos: track(b[3], 3), rot: track(b[4], 4), scale: track(b[5], 3) });
+            rig.faces = rig.faces || !!(b[1] & (BONE_BILLBOARD | BONE_BILLBOARD_Z));
+        });
+
+        rig.grip = rig.grip.map(function (hand)
+        {
+            var r = {};
+            for (var i in hand)
+                r[i] = unpackQuats(hand[i]);
+            return r;
+        });
+
+        // Some animations do not end in the pose they start with. The end of a pass is blended over the start of the next one then.
+        if (gap)
+            rig.fade = Math.min(mesh.blend || 150, rig.len / 2);
+
+        return mesh.rig = rig;
+    }
+
+    // Transforms of all bones at a time in ms. view: direction to the camera; hold: [right hand, left hand] holds something
+    function pose(rig, time, view, hold)
+    {
+        var period = rig.len - rig.fade,
+            t      = period > 0 ? time % period : 0,
+            w      = t < rig.fade ? t / rig.fade : 1,
+            res    = [], tmp = [];
+
+        w = w * w * (3 - 2 * w);
+
+        var value = function (track, out)
+        {
+            if (track.gs >= 0)                              // runs on its own clock, not with the animation
+                return sample(track, rig.gs[track.gs] ? time % rig.gs[track.gs] : 0, out);
+
+            sample(track, t, out);
+            return w < 1 && track.t.length > 1 ? blend(sample(track, t + period, tmp), 0, out, w, track.n) : out;
+        };
+
+        for (var i = 0; i < rig.bones.length; i++)
+        {
+            var b = rig.bones[i],
+                c = b.pivot,
+                p = b.parent >= 0 ? res[b.parent] : IDENTITY,
+                d = b.pos ? value(b.pos, []) : [0, 0, 0],
+                s = b.scale ? value(b.scale, []) : [1, 1, 1],
+                q = hold && hold[0] && rig.grip[0] && rig.grip[0][i] || hold && hold[1] && rig.grip[1] && rig.grip[1][i] || (b.rot ? value(b.rot, []) : null),
+                m = [s[0], 0, 0,  0, s[1], 0,  0, 0, s[2]];
+
+            if (q)
+            {
+                var x = q[0], y = q[1], z = q[2], u = q[3];
+                m = [(1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * u) * s[0], 2 * (x * z - y * u) * s[0],
+                     2 * (x * y - z * u) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * u) * s[1],
+                     2 * (x * z + y * u) * s[2], 2 * (y * z - x * u) * s[2], (1 - 2 * (x * x + y * y)) * s[2]];
+            }
+
+            if (b.parent >= 0 && b.flags & (BONE_NO_PARENT_POS | BONE_NO_PARENT_SCALE | BONE_NO_PARENT_ROT))
+                p = detach(p, b.flags, c);
+
+            var rot = [m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], 0, 0, 0],
+                o   = transform(rot, c[0], c[1], c[2]);
+            rot[9]  = c[0] + d[0] - o[0];
+            rot[10] = c[1] + d[1] - o[1];
+            rot[11] = c[2] + d[2] - o[2];
+
+            res[i] = combine(p, rot);
+            if (b.flags & (BONE_BILLBOARD | BONE_BILLBOARD_Z))
+                res[i] = faceView(res[i], c, view, b.flags);
+        }
+
+        return res;
+    }
+
+    // parent transform without the parts the bone does not inherit
+    function detach(p, flags, pivot)
+    {
+        var r = [];
+        for (var c = 0; c < 3; c++)
+        {
+            var a = axis(p, c), l = Math.sqrt(dot(a, a)) || 1;
+            for (var i = 0; i < 3; i++)
+            {
+                if (flags & BONE_NO_PARENT_ROT)
+                    r[c * 3 + i] = i == c ? (flags & BONE_NO_PARENT_SCALE ? 1 : l) : 0;
+                else
+                    r[c * 3 + i] = flags & BONE_NO_PARENT_SCALE ? a[i] / l : a[i];
+            }
+        }
+
+        r.push(0, 0, 0);
+        if (!(flags & BONE_NO_PARENT_POS))
+        {
+            var to = transform(p, pivot[0], pivot[1], pivot[2]), from = transform(r, pivot[0], pivot[1], pivot[2]);
+            for (i = 0; i < 3; i++)
+                r[9 + i] = to[i] - from[i];
+        }
+
+        return r;
+    }
+
+    // turns the x axis of a bone towards the camera
+    function faceView(m, pivot, view, flags)
+    {
+        var at = transform(m, pivot[0], pivot[1], pivot[2]),
+            x, y, z;
+
+        if (flags & BONE_BILLBOARD_Z)
+        {
+            z = norm(axis(m, 2));
+            y = norm(cross(z, view));
+            x = cross(y, z);
+        }
+        else
+        {
+            x = view;
+            y = norm(cross([0, 0, 1], x));
+            z = cross(x, y);
+        }
+
+        var r = [];
+        [x, y, z].forEach(function (a, c)
+        {
+            var o = axis(m, c), l = Math.sqrt(dot(o, o));
+            r.push(a[0] * l, a[1] * l, a[2] * l);
+        });
+        r.push(0, 0, 0);
+
+        var o = transform(r, pivot[0], pivot[1], pivot[2]);
+        r[9] = at[0] - o[0]; r[10] = at[1] - o[1]; r[11] = at[2] - o[2];
+        return r;
+    }
+
+    // moves the vertices and normals of a mesh with its bones
+    function skin(mesh, bones, verts, pos, nrm)
+    {
+        for (var n = 0; n < verts.length; n++)
+        {
+            var v = verts[n], i = v * 3, o = v * 4,
+                x = mesh.v[i], y = mesh.v[i + 1], z = mesh.v[i + 2],
+                a = mesh.n[i], b = mesh.n[i + 1], c = mesh.n[i + 2],
+                px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
+
+            for (var k = o; k < o + 4; k++)
+            {
+                var w = mesh.w[k] / 255;
+                if (!w)
+                    continue;
+
+                var m = bones[mesh.wb[k]];
+                px += w * (m[0] * x + m[3] * y + m[6] * z + m[9]);
+                py += w * (m[1] * x + m[4] * y + m[7] * z + m[10]);
+                pz += w * (m[2] * x + m[5] * y + m[8] * z + m[11]);
+                nx += w * (m[0] * a + m[3] * b + m[6] * c);
+                ny += w * (m[1] * a + m[4] * b + m[7] * c);
+                nz += w * (m[2] * a + m[5] * b + m[8] * c);
+            }
+
+            pos[i] = px; pos[i + 1] = py; pos[i + 2] = pz;
+            nrm[i] = nx; nrm[i + 1] = ny; nrm[i + 2] = nz;
+        }
     }
 
     /* one WebGL context per canvas */
@@ -238,6 +606,8 @@
             cam    = { yaw: 0, pitch: 0.15, dist: 10 },
             drag   = null,
             frame  = 0,
+            inView = true,
+            still  = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches,
             loadId = 0;
 
         function initGL()
@@ -262,7 +632,7 @@
                 return false;
 
             ['aPos', 'aNrm', 'aUv'].forEach(function (n) { loc[n] = gl.getAttribLocation(prog, n); });
-            ['uMvp', 'uTex', 'uLight', 'uAlphaRef', 'uUnlit'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
+            ['uMvp', 'uModel', 'uTex', 'uLight', 'uAlphaRef', 'uUnlit'].forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
 
             fallbackTex = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, fallbackTex);
@@ -301,14 +671,22 @@
             return tex;
         }
 
+        function freeParts(parts)
+        {
+            parts.forEach(function (p)
+            {
+                p.buffers.forEach(function (b) { gl.deleteBuffer(b); });
+                p.textures.forEach(function (t) { gl.deleteTexture(t); });
+            });
+        }
+
         function free()
         {
             ++loadId;
             if (!model)
                 return;
 
-            model.buffers.forEach(function (b) { gl.deleteBuffer(b); });
-            model.textures.forEach(function (t) { gl.deleteTexture(t); });
+            freeParts(model.parts);
             model = null;
         }
 
@@ -324,46 +702,18 @@
             return tex;
         }
 
-        // upright: item models lie along +x (blade, handle); stand them up so they fill the tall canvas
-        // glTex: ready textures by M2 texture type (the composited character skin)
-        function build(disp, mesh, upright, glTex)
+        // geosets: ids of the submeshes to draw, all without it
+        // skin: canvas with the composited body texture of a character
+        // attach: attachment point on the first part; hold: [right hand, left hand] holds something
+        function createPart(def)
         {
-            var pos = mesh.v, nrm = mesh.n,
-                bx  = sub(mesh.box[1], mesh.box[0]);
+            var mesh = def.mesh,
+                tex  = def.tex || {},
+                m    = { mesh: mesh, rig: getRig(mesh), attach: def.attach, hold: def.hold, buffers: [], textures: [], batches: [], verts: [] },
+                body = def.skin ? textureFromCanvas(def.skin) : null;
 
-            upright = upright && bx[0] > bx[1] && bx[0] > bx[2];
-            if (upright)
-            {
-                pos = new Float32Array(mesh.v.length);
-                nrm = new Float32Array(mesh.n.length);
-                for (var k = 0; k < pos.length; k += 3)     // rotate about y: x becomes up
-                {
-                    pos[k] = -mesh.v[k + 2]; pos[k + 1] = mesh.v[k + 1]; pos[k + 2] = mesh.v[k];
-                    nrm[k] = -mesh.n[k + 2]; nrm[k + 1] = mesh.n[k + 1]; nrm[k + 2] = mesh.n[k];
-                }
-            }
-
-            var mkBuf = function (target, data)
-            {
-                var b = gl.createBuffer();
-                gl.bindBuffer(target, b);
-                gl.bufferData(target, data, gl.STATIC_DRAW);
-                return b;
-            };
-
-            var m = {
-                buffers: [
-                    mkBuf(gl.ARRAY_BUFFER, new Float32Array(pos)),
-                    mkBuf(gl.ARRAY_BUFFER, new Float32Array(nrm)),
-                    mkBuf(gl.ARRAY_BUFFER, new Float32Array(mesh.uv)),
-                    mkBuf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(mesh.i))
-                ],
-                textures: [],
-                batches:  []
-            };
-
-            for (var gt in glTex || {})
-                m.textures.push(glTex[gt]);
+            if (body)
+                m.textures.push(body);
 
             var texByKey = {};
             var texture = function (key)
@@ -380,53 +730,164 @@
                 return texByKey[key];
             };
 
+            var seen = {};
             mesh.b.forEach(function (b)
             {
-                if (!geosetVisible(b.g, disp.geosets, disp.groups))
+                if (def.geosets && !def.geosets[b.g])
                     return;
 
                 var t = mesh.tex[b.t], key = null;
                 if (t)
-                    key = t.type == TEX_HARDCODED ? t.file : (disp.tex[t.type] || null);
+                    key = t.type == TEX_HARDCODED ? t.file : (tex[t.type] || null);
 
-                var tex = t && glTex && glTex[t.type] ? glTex[t.type] : texture(key);
-                m.batches.push({ start: b.s, count: b.c, blend: b.b, flags: b.f, order: (b.b > BLEND_ALPHAKEY ? 1000 : 0) + b.p * 10 + b.l, tex: tex });
+                // glow with a texture that was not extracted, would be a bright square
+                if (t && t.type == TEX_HARDCODED && !key && b.b > BLEND_ALPHAKEY)
+                    return;
+
+                m.batches.push({
+                    start: b.s,
+                    count: b.c,
+                    blend: b.b,
+                    flags: b.f,
+                    order: (b.b > BLEND_ALPHAKEY ? 1000 : 0) + b.p * 10 + b.l,
+                    tex:   t && t.type == TEX_BODY && body ? body : texture(key)
+                });
+
+                for (var i = b.s; i < b.s + b.c; i++)
+                    if (!seen[mesh.i[i]])
+                    {
+                        seen[mesh.i[i]] = 1;
+                        m.verts.push(mesh.i[i]);
+                    }
             });
 
             m.batches.sort(function (a, b) { return a.order - b.order; });
 
-            // frame only what is drawn; hidden geosets can stick out far
-            var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-            m.batches.forEach(function (b)
+            m.pos = new Float32Array(mesh.v);
+            m.nrm = new Float32Array(mesh.n);
+
+            [m.pos, m.nrm, new Float32Array(mesh.uv), new Uint16Array(mesh.i)].forEach(function (data, i)
             {
-                for (var i = b.start; i < b.start + b.count; i++)
-                    for (var j = 0, v = mesh.i[i] * 3; j < 3; j++)
-                    {
-                        min[j] = Math.min(min[j], pos[v + j]);
-                        max[j] = Math.max(max[j], pos[v + j]);
-                    }
+                var target = i == 3 ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER,
+                    b      = gl.createBuffer();
+                gl.bindBuffer(target, b);
+                gl.bufferData(target, data, m.rig && i < 2 ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+                m.buffers.push(b);
             });
-            if (!m.batches.length)
+
+            return m;
+        }
+
+        // moves all parts to their pose at a time in ms
+        function animate(parts, root, time, view)
+        {
+            var base = parts[0], bones;
+            parts.forEach(function (p)
             {
-                m.buffers.forEach(function (b) { gl.deleteBuffer(b); });
-                m.textures.forEach(function (t) { gl.deleteTexture(t); });
+                p.world = root;
+                if (p != base)
+                {
+                    var att = base.mesh.att[p.attach],
+                        at  = bones[att[0]],
+                        o   = transform(at, att[1][0], att[1][1], att[1][2]);
+                    p.world = combine(root, at.slice(0, 9).concat(o));
+                }
+
+                if (!p.rig || p.posed && !p.rig.moves && !p.rig.faces)
+                    return;
+
+                // billboards need the view direction as seen from the part
+                var v = norm([dot(view, axis(p.world, 0)), dot(view, axis(p.world, 1)), dot(view, axis(p.world, 2))]),
+                    b = pose(p.rig, time, v, p.hold);
+
+                if (p == base)
+                    bones = b;
+
+                skin(p.mesh, b, p.verts, p.pos, p.nrm);
+                p.posed = true;
+
+                [p.pos, p.nrm].forEach(function (data, i)
+                {
+                    gl.bindBuffer(gl.ARRAY_BUFFER, p.buffers[i]);
+                    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+                });
+            });
+        }
+
+        // defs: see createPart(); the first one carries the others
+        // upright: item models lie along +x (blade, handle); stand them up so they fill the tall canvas
+        function build(defs, upright, yaw, keepView)
+        {
+            var bx    = sub(defs[0].mesh.box[1], defs[0].mesh.box[0]),
+                parts = defs.filter(function (d, i) { return !i || defs[0].mesh.att && defs[0].mesh.att[d.attach]; }).map(createPart);
+
+            if (!parts[0].batches.length)
+            {
+                freeParts(parts);
                 return;
             }
 
-            var ext    = sub(max, min),
-                halfW  = Math.max(ext[0], ext[1]) / 2,
-                halfH  = ext[2] / 2,
-                aspect = canvas.width / canvas.height;
+            upright = upright && bx[0] > bx[1] && bx[0] > bx[2];
+
+            var m = {
+                parts: parts,
+                root:  upright ? [0, 0, 1,  0, 1, 0,  -1, 0, 0,  0, 0, 0] : IDENTITY,
+                moves: parts.some(function (p) { return p.rig && p.rig.moves; }),
+                faces: parts.some(function (p) { return p.rig && p.rig.faces; }),
+                start: 0
+            };
+
+            animate(parts, m.root, 0, [1, 0, 0]);
+
+            // frame only what is drawn; hidden geosets can stick out far
+            var min    = [Infinity, Infinity, Infinity],
+                max    = [-Infinity, -Infinity, -Infinity],
+                points = parts.map(function (p)
+                {
+                    return p.verts.map(function (v)
+                    {
+                        var at = transform(p.world, p.pos[v * 3], p.pos[v * 3 + 1], p.pos[v * 3 + 2]);
+                        for (var j = 0; j < 3; j++)
+                        {
+                            min[j] = Math.min(min[j], at[j]);
+                            max[j] = Math.max(max[j], at[j]);
+                        }
+
+                        return at;
+                    });
+                }),
+                ext    = sub(max, min);
 
             m.center = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
             m.radius = Math.max(0.1, Math.sqrt(dot(ext, ext)) / 2);
 
-            model     = m;
-            cam.yaw   = disp.yaw || (upright ? Math.PI / 2 : 0); // blades and axe heads face the side
-            cam.pitch = 0.15;
-            cam.dist  = (Math.max(halfH, halfW / aspect) / Math.tan(FOV / 2) + halfW) * (opts.zoom || 1.1);
-
+            model = m;
             redraw();
+
+            if (keepView)
+                return;
+
+            cam.yaw   = yaw != null ? yaw : (upright ? Math.PI / 2 : 0); // blades and axe heads face the side
+            cam.pitch = 0.15;
+            cam.dist  = 0;
+
+            // the model itself has to fit from all sides, what it holds only in the first view
+            var dir   = viewDir(),
+                right = norm(cross([0, 0, 1], dir)),
+                up    = cross(dir, right),
+                tanV  = Math.tan(FOV / 2),
+                tanH  = tanV * canvas.width / canvas.height;
+
+            points.forEach(function (list, i)
+            {
+                list.forEach(function (at)
+                {
+                    var d = sub(at, m.center),
+                        w = i ? Math.abs(dot(d, right)) : Math.sqrt(d[0] * d[0] + d[1] * d[1]);
+                    cam.dist = Math.max(cam.dist, (i ? dot(d, dir) : 0) + Math.max(w / tanH, Math.abs(dot(d, up)) / tanV));
+                });
+            });
+            cam.dist = Math.max(cam.dist, m.radius) * (opts.zoom || 1.1);
         }
 
         function setBlend(mode)
@@ -450,7 +911,14 @@
             }
         }
 
-        function draw()
+        // from the model to the camera
+        function viewDir()
+        {
+            var cp = Math.cos(cam.pitch);
+            return [cp * Math.cos(cam.yaw), cp * Math.sin(cam.yaw), Math.sin(cam.pitch)];
+        }
+
+        function draw(now)
         {
             frame = 0;
 
@@ -461,38 +929,59 @@
             if (!model)
                 return;
 
-            var c   = model.center,
-                cp  = Math.cos(cam.pitch),
-                dir = [cp * Math.cos(cam.yaw), cp * Math.sin(cam.yaw), Math.sin(cam.pitch)],
-                eye = [c[0] + dir[0] * cam.dist, c[1] + dir[1] * cam.dist, c[2] + dir[2] * cam.dist],
-                mvp = mul(perspective(FOV, canvas.width / canvas.height, cam.dist / 100, cam.dist + model.radius * 4), lookAt(eye, c, [0, 0, 1]));
+            var c    = model.center,
+                dir  = viewDir(),
+                eye  = [c[0] + dir[0] * cam.dist, c[1] + dir[1] * cam.dist, c[2] + dir[2] * cam.dist],
+                vp   = mul(perspective(FOV, canvas.width / canvas.height, cam.dist / 100, cam.dist + model.radius * 4), lookAt(eye, c, [0, 0, 1])),
+                play = model.moves && !still;
+
+            model.start = model.start || now;
+            if (play || model.faces)
+                animate(model.parts, model.root, play ? now - model.start : 0, dir);
 
             gl.useProgram(prog);
             gl.enable(gl.DEPTH_TEST);
-            gl.disable(gl.CULL_FACE);
-            gl.uniformMatrix4fv(loc.uMvp, false, new Float32Array(mvp));
             gl.uniform3fv(loc.uLight, norm([dir[0] + 0.3, dir[1] - 0.5, dir[2] + 0.8]));
             gl.uniform1i(loc.uTex, 0);
-
-            [['aPos', 3], ['aNrm', 3], ['aUv', 2]].forEach(function (a, i)
-            {
-                gl.bindBuffer(gl.ARRAY_BUFFER, model.buffers[i]);
-                gl.enableVertexAttribArray(loc[a[0]]);
-                gl.vertexAttribPointer(loc[a[0]], a[1], gl.FLOAT, false, 0, 0);
-            });
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, model.buffers[3]);
             gl.activeTexture(gl.TEXTURE0);
 
-            model.batches.forEach(function (b)
+            // solid surfaces of all parts first, as transparent ones do not write depth
+            [false, true].forEach(function (transparent)
             {
-                setBlend(b.blend);
-                gl.uniform1f(loc.uAlphaRef, b.blend == BLEND_ALPHAKEY ? 0.878 : (b.blend == BLEND_OPAQUE ? -1 : 0.004));
-                gl.uniform1f(loc.uUnlit, b.flags & MAT_UNLIT ? 1 : 0);
-                gl.bindTexture(gl.TEXTURE_2D, b.tex);
-                gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_SHORT, b.start * 2);
+                model.parts.forEach(function (p)
+                {
+                    var batches = p.batches.filter(function (b) { return b.blend > BLEND_ALPHAKEY == transparent; });
+                    if (!batches.length)
+                        return;
+
+                    var world = toMat4(p.world);
+                    gl.uniformMatrix4fv(loc.uMvp, false, new Float32Array(mul(vp, world)));
+                    gl.uniformMatrix4fv(loc.uModel, false, new Float32Array(world));
+
+                    [['aPos', 3], ['aNrm', 3], ['aUv', 2]].forEach(function (a, i)
+                    {
+                        gl.bindBuffer(gl.ARRAY_BUFFER, p.buffers[i]);
+                        gl.enableVertexAttribArray(loc[a[0]]);
+                        gl.vertexAttribPointer(loc[a[0]], a[1], gl.FLOAT, false, 0, 0);
+                    });
+                    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.buffers[3]);
+
+                    batches.forEach(function (b)
+                    {
+                        setBlend(b.blend);
+                        gl[b.flags & MAT_TWO_SIDED ? 'disable' : 'enable'](gl.CULL_FACE);
+                        gl.uniform1f(loc.uAlphaRef, b.blend == BLEND_ALPHAKEY ? 0.878 : (b.blend == BLEND_OPAQUE ? -1 : 0.004));
+                        gl.uniform1f(loc.uUnlit, b.flags & MAT_UNLIT ? 1 : 0);
+                        gl.bindTexture(gl.TEXTURE_2D, b.tex);
+                        gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_SHORT, b.start * 2);
+                    });
+                });
             });
 
             gl.depthMask(true);
+
+            if (play && inView)
+                redraw();
         }
 
         function redraw()
@@ -556,78 +1045,20 @@
         var ok = initGL();
         this.webgl = ok;
 
-        // resolves true when the model is shown
-        this.load = function (kind, displayId)
+        // nothing to animate while scrolled out of view
+        if (ok && 'IntersectionObserver' in window)
         {
-            free();
-            redraw();
-
-            if (!ok)
+            new IntersectionObserver(function (entries)
             {
-                opts.message(LANG.message_nowebgl);
-                return Promise.resolve(false);
-            }
-
-            var id = loadId;
-            opts.message(LANG.tooltip_loading);
-
-            return loadModelData(kind, displayId).then(function (data)
-            {
-                if (id != loadId)
-                    return false;
-
-                opts.message();
-                build(data[0], data[1], kind == 'item');
-                if (!model)
-                    opts.message(LANG.message_no3dmodel);
-
-                return !!model;
-            }).catch(function ()
-            {
-                if (id == loadId)
-                    opts.message(LANG.message_no3dmodel);
-                return false;
-            });
-        };
-
-        // skin with face, underwear and the item's body textures painted into their regions
-        function compositeSkin(chr, regions, sex)
-        {
-            var url  = function (k) { return k ? baseUrl() + '/textures2/' + k + '.png' : null; },
-                keys = [chr.skin, chr.faceLower, chr.faceUpper, chr.pelvis, chr.torso],
-                rk   = Object.keys(regions);
-
-            rk.forEach(function (r) { keys.push(regions[r][sex] || regions[r][sex ? 0 : 1]); });
-
-            return Promise.all(keys.map(function (k) { return k ? loadImage(url(k)) : null; })).then(function (imgs)
-            {
-                if (!imgs[0])
-                    return null;
-
-                var c   = document.createElement('canvas'),
-                    ctx = c.getContext('2d'),
-                    f   = imgs[0].width / 256,
-                    put = function (img, rect)
-                    {
-                        if (img)
-                            ctx.drawImage(img, rect[0] * f, rect[1] * f, rect[2] * f, rect[3] * f);
-                    };
-
-                c.width  = imgs[0].width;
-                c.height = imgs[0].height;
-                ctx.drawImage(imgs[0], 0, 0);
-                put(imgs[1], RG_FACE_LOWER);
-                put(imgs[2], RG_FACE_UPPER);
-                put(imgs[3], REGIONS[RG_LEG_UPPER]);
-                put(imgs[4], REGIONS[RG_TORSO_UPPER]);
-                rk.forEach(function (r, i) { put(imgs[5 + i], REGIONS[r]); });
-
-                return c;
-            });
+                inView = entries[entries.length - 1].isIntersecting;
+                if (inView)
+                    redraw();
+            }).observe(canvas);
         }
 
-        // item page: the item's own model, or the item worn by a character for armor slots
-        this.loadItem = function (displayId, slot, race, sex)
+        // Clears the canvas and shows the messages while getDefs() loads.
+        // getDefs: resolves with the arguments for build(); resolves true when the model is shown
+        function show(getDefs)
         {
             free();
             redraw();
@@ -641,49 +1072,12 @@
             var id = loadId;
             opts.message(LANG.tooltip_loading);
 
-            return cachedJSON(baseUrl() + '/models/item/' + displayId + '.json').then(function (item)
-            {
-                if (item.wear && WORN_SLOTS.indexOf(slot) != -1)
-                {
-                    return cachedJSON(baseUrl() + '/models/character/' + race + '-' + sex + '.json').then(function (chr)
-                    {
-                        return Promise.all([cachedJSON(baseUrl() + '/models/mesh/' + chr.mesh + '.json'), compositeSkin(chr, item.wear.regions, sex)]).then(function (res)
-                        {
-                            if (id != loadId)
-                                return false;
-
-                            var tex = {};
-                            tex[TEX_HAIR] = chr.hair;
-                            tex[TEX_FUR]  = chr.fur;
-                            tex[TEX_CAPE] = item.wear.cape;
-
-                            var glTex = {};
-                            if (res[1])
-                                glTex[TEX_BODY] = textureFromCanvas(res[1]);
-
-                            // capes hang on the back
-                            build({ tex: tex, geosets: chr.geosets, groups: wornGeosets(slot, item.wear.geosets), yaw: slot == 16 ? Math.PI : 0 }, res[0], false, glTex);
-                            return true;
-                        });
-                    });
-                }
-
-                if (!item.mesh)
-                    throw new Error('no model');
-
-                return cachedJSON(baseUrl() + '/models/mesh/' + item.mesh + '.json').then(function (mesh)
-                {
-                    if (id != loadId)
-                        return false;
-
-                    build(item, mesh, true);
-                    return true;
-                });
-            }).then(function (shown)
+            return getDefs().then(function (r)
             {
                 if (id != loadId)
                     return false;
 
+                build(r[0], r[1], r[2], r[3]);
                 opts.message(model ? null : LANG.message_no3dmodel);
                 return !!model;
             }).catch(function ()
@@ -692,6 +1086,228 @@
                     opts.message(LANG.message_no3dmodel);
                 return false;
             });
+        }
+
+        function texUrl(key)  { return baseUrl() + '/textures2/' + key + '.png'; }
+        function getMesh(key) { return cachedJSON(baseUrl() + '/models/mesh/' + key + '.json'); }
+        function getChar(race, sex) { return cachedJSON(baseUrl() + '/models/character/' + race + '-' + sex + '.json'); }
+
+        // Body texture of a character: skin, face, facial hair, scalp, underwear and the worn items painted into their regions.
+        // Resolves with null when the skin is missing.
+        function compositeSkin(look, items, sex, skirt)
+        {
+            var paint = [[look.face[0], RG_FACE_LOWER], [look.face[1], RG_FACE_UPPER], [look.beard[0], RG_FACE_LOWER], [look.beard[1], RG_FACE_UPPER],
+                         [look.scalp[0], RG_FACE_LOWER], [look.scalp[1], RG_FACE_UPPER], [look.skin[2], REGIONS[RG_LEG_UPPER]], [look.skin[3], REGIONS[RG_TORSO_UPPER]]];
+
+            (skirt ? LAYERS_SKIRT : LAYERS).forEach(function (slot)
+            {
+                var regions = items[slot] && items[slot].wear ? items[slot].wear.regions : {};
+                for (var i in regions)
+                    paint.push([regions[i][sex] || regions[i][sex ? 0 : 1], REGIONS[i]]);
+            });
+
+            return Promise.all([look.skin[0]].concat(paint.map(function (p) { return p[0]; })).map(function (k) { return k ? loadImage(texUrl(k)) : null; })).then(function (imgs)
+            {
+                if (!imgs[0])
+                    return null;
+
+                var c   = document.createElement('canvas'),
+                    ctx = c.getContext('2d'),
+                    f   = imgs[0].width / 256;
+
+                c.width  = imgs[0].width;
+                c.height = imgs[0].height;
+                ctx.drawImage(imgs[0], 0, 0);
+                paint.forEach(function (p, i)
+                {
+                    if (imgs[i + 1])
+                        ctx.drawImage(imgs[i + 1], p[1][0] * f, p[1][1] * f, p[1][2] * f, p[1][3] * f);
+                });
+
+                return c;
+            });
+        }
+
+        // textures and geosets of a character; opt: [skin color, face, hair style, hair color, facial features]
+        function resolveLook(chr, opt, cls)
+        {
+            var pick = function (o, k) { return o && (o[k] || o[Object.keys(o)[0]]); },
+                hair = chr.hair[opt[2]],
+                r    = { geosets: [] };
+
+            // first style with a texture: the first one altogether is bald for some races
+            var full = null;
+            for (var i in chr.hair)
+                if (!full && (pick(chr.hair[i].tex, opt[3]) || [])[0])
+                    full = chr.hair[i];
+
+            hair = hair || full;
+
+            var feat = pick(chr.facial, opt[4]) || { geosets: [], tex: [] },
+                hTex = pick(hair && hair.tex, opt[3]) || [];
+
+            r.skin  = pick(chr.skins, opt[0]) || [];
+            r.face  = pick(pick(chr.faces, opt[1]), opt[0]) || [];
+            r.beard = pick(feat.tex, opt[3]) || [];
+            r.hair  = hTex[0] || full && pick(full.tex, opt[3])[0];     // beards use it even if the head is bald
+            r.scalp = [hTex[1], hTex[2]];
+
+            r.geosets = [hair ? hair.geoset : 1].concat(feat.geosets);
+            if (cls == CLASS_DK)
+                r.geosets.push(1703);                       // blue eyes
+
+            return r;
+        }
+
+        // part definitions of everything worn that has a model of its own, except the character itself
+        function equipment(equip, items, race, sex)
+        {
+            var res = [], hold = [false, false];
+
+            var add = function (src, mesh, attach)
+            {
+                if (mesh && attach != null)
+                    res.push(getMesh(mesh).then(function (m) { return { mesh: m, tex: src.tex, attach: attach }; }, function () { return null; }));
+            };
+
+            equip.forEach(function (e, i)
+            {
+                var slot = e[0], item = items[i];
+                if (!item)
+                    return;
+
+                if (slot == 1 && item.head)
+                    add(item, item.head[race + '-' + sex], ATT_HEAD);
+                else if (slot == 3)
+                {
+                    add(item, item.mesh, item.right === true ? ATT_SHOULDER_R : ATT_SHOULDER_L);
+                    if (item.right && item.right !== true)
+                        add(item.right, item.right.mesh, ATT_SHOULDER_R);
+                }
+                else if (slot in HELD_AT)
+                {
+                    var at = HELD_AT[slot];
+                    if (e[2] != null)
+                        at = SHEATHED_AT[e[2]] && SHEATHED_AT[e[2]][slot == 22 ? 1 : 0];
+                    else if (item.mesh && at)
+                        hold[at - 1] = true;
+
+                    add(item, item.mesh, at);
+                }
+            });
+
+            return Promise.all(res).then(function (parts) { return [parts.filter(Boolean), hold]; });
+        }
+
+        // equip: [[inventory type, ItemDisplayInfo.ID, sheathe type if put away]]
+        function loadItems(equip)
+        {
+            return Promise.all(equip.map(function (e)
+            {
+                return cachedJSON(baseUrl() + '/models/item/' + e[1] + '.json').catch(function () { return null; });
+            }));
+        }
+
+        // chr: race, sex, cls, look: see resolveLook(), equip: see loadItems()
+        // body: files of an NPC, with its own mesh and perhaps a finished body texture
+        function dress(chr, body)
+        {
+            var paint = !body || body.look;
+
+            return Promise.all([paint ? getChar(chr.race, chr.sex) : null, loadItems(chr.equip)]).then(function (res)
+            {
+                var items = {}, hide = null;
+                chr.equip.forEach(function (e, i)
+                {
+                    if (!res[1][i])
+                        return;
+
+                    items[e[0]] = res[1][i];
+                    if (e[0] == 1 && res[1][i].hide)
+                        hide = res[1][i].hide[chr.sex];
+                });
+
+                var look  = paint ? resolveLook(res[0], chr.look, chr.cls) : null,
+                    worn  = wornGeosets(items),
+                    legs  = items[7] && items[7].wear;
+
+                return Promise.all([
+                    getMesh(body ? body.mesh : res[0].mesh),
+                    paint ? compositeSkin(look, items, chr.sex, legs && legs.geosets[2]) : null,
+                    equipment(chr.equip, res[1], chr.race, chr.sex)
+                ]).then(function (r)
+                {
+                    var tex = {};
+                    if (body)
+                        for (var t in body.tex)
+                            tex[t] = body.tex[t];
+
+                    if (look)
+                    {
+                        tex[TEX_HAIR] = tex[TEX_HAIR] || look.hair;
+                        tex[TEX_FUR]  = tex[TEX_FUR] || look.skin[1];
+                    }
+
+                    if (items[16] && items[16].wear)
+                        tex[TEX_CAPE] = items[16].wear.cape;
+
+                    return [{
+                        mesh:    r[0],
+                        tex:     tex,
+                        skin:    r[1],
+                        hold:    r[2][1],
+                        geosets: visibleGeosets(r[0], body ? body.geosets : look.geosets, worn, hide, chr.race)
+                    }].concat(r[2][0]);
+                });
+            });
+        }
+
+        // NPC or object page; equip: weapons of an NPC, see loadItems()
+        this.load = function (kind, displayId, equip)
+        {
+            return show(function ()
+            {
+                return loadModelData(kind, displayId).then(function (data)
+                {
+                    var disp = data[0];
+                    equip = equip || [];
+
+                    if (disp.geosets)
+                        return dress({ race: disp.race, sex: disp.sex, look: disp.look, equip: (disp.worn || []).concat(equip) }, disp);
+
+                    return loadItems(equip).then(function (items) { return equipment(equip, items); }).then(function (r)
+                    {
+                        return [{ mesh: data[1], tex: disp.tex, hold: r[1] }].concat(r[0]);
+                    });
+                }).then(function (defs) { return [defs, false, kind == 'npc' ? YAW_CHARACTER : 0]; });
+            });
+        };
+
+        // item page: the item's own model, or the item worn by a character for armor slots
+        this.loadItem = function (displayId, slot, race, sex)
+        {
+            return show(function ()
+            {
+                return cachedJSON(baseUrl() + '/models/item/' + displayId + '.json').then(function (item)
+                {
+                    if (item.wear && WORN_SLOTS.indexOf(slot) != -1)
+                        return dress({ race: race, sex: sex, look: [0, 0, -1, 0, 0], equip: [[slot, displayId]] }).then(function (defs)
+                        {
+                            return [defs, false, slot == 16 ? Math.PI : null];  // capes hang on the back
+                        });
+
+                    if (!item.mesh)
+                        throw new Error('no model');
+
+                    return getMesh(item.mesh).then(function (mesh) { return [[{ mesh: mesh, tex: item.tex }], true]; });
+                });
+            });
+        };
+
+        // player character, see dress(); keepView: do not move the camera
+        this.loadCharacter = function (chr, keepView)
+        {
+            return show(function () { return dress(chr).then(function (defs) { return [defs, false, YAW_CHARACTER, keepView]; }); });
         };
 
         this.free = free;
@@ -781,7 +1397,7 @@
             };
 
             if (KINDS[cfg.type] != 'item')
-                viewer.load(KINDS[cfg.type], cfg.displayId).then(onDone);
+                viewer.load(KINDS[cfg.type], cfg.displayId, cfg.equip).then(onDone);
             else
             {
                 var nLoads = 0,
@@ -821,6 +1437,30 @@
 
     $(document).ready(initInline);
 
+    /* character in the profiler */
+
+    var charViewer = null, charKey;
+
+    // chr: race, sex, cls (class), look [skin color, face, hair style, hair color, facial features], equip [[inventory type, displayId], ...]
+    ModelViewer.showCharacter = function (dest, chr)
+    {
+        if (!charViewer)
+        {
+            var w      = dest.parentNode.offsetWidth  || 275,
+                h      = dest.parentNode.offsetHeight || 345,
+                dpr    = window.devicePixelRatio || 1,
+                canvas = $('<canvas/>', { attr: { width: Math.round(w * dpr), height: Math.round(h * dpr) }, css: { display: 'block', width: w + 'px', height: h + 'px', cursor: 'move', 'touch-action': 'pan-y' } })[0],
+                msg    = $('<div/>', { css: { position: 'absolute', left: 0, right: 0, top: '45%', 'text-align': 'center', color: '#ccc', 'font-size': '11px' } });
+
+            $(dest).empty().append(canvas, msg);
+            charViewer = new Viewer(canvas, { wheel: true, message: function (t) { msg.text(t || '').toggle(!!t); } });
+        }
+
+        var key = chr.race + '-' + chr.sex, keepView = key == charKey;
+        charKey = null;
+        charViewer.loadCharacter(chr, keepView).then(function (shown) { if (shown) charKey = key; });
+    };
+
     /* "View in 3D" lightbox */
 
     var lbViewer = null, lbMsg;
@@ -855,7 +1495,7 @@
             lbViewer.loadItem(opt.displayId, opt.slot | 0, c.race, c.sex);
         }
         else
-            lbViewer.load(KINDS[opt.type], opt.displayId);
+            lbViewer.load(KINDS[opt.type], opt.displayId, opt.equip);
     }
 
     ModelViewer.show = function (opt)
