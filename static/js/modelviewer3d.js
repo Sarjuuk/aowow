@@ -781,14 +781,14 @@
         // moves all parts to their pose at a time in ms
         function animate(parts, root, time, view)
         {
-            var base = parts[0], bones;
+            var base = parts[0];
             parts.forEach(function (p)
             {
                 p.world = root;
                 if (p != base)
                 {
                     var att = base.mesh.att[p.attach],
-                        at  = bones[att[0]],
+                        at  = base.bones[att[0]],
                         o   = transform(at, att[1][0], att[1][1], att[1][2]);
                     p.world = combine(root, at.slice(0, 9).concat(o));
                 }
@@ -800,9 +800,7 @@
                 var v = norm([dot(view, axis(p.world, 0)), dot(view, axis(p.world, 1)), dot(view, axis(p.world, 2))]),
                     b = pose(p.rig, time, v, p.hold);
 
-                if (p == base)
-                    bones = b;
-
+                p.bones = b;
                 skin(p.mesh, b, p.verts, p.pos, p.nrm);
                 p.posed = true;
 
@@ -1439,7 +1437,7 @@
 
     /* character in the profiler */
 
-    var charViewer = null, charKey;
+    var charViewer = null, charKey;                         // charKey: race and sex the camera was last set up for
 
     // chr: race, sex, cls (class), look [skin color, face, hair style, hair color, facial features], equip [[inventory type, displayId], ...]
     ModelViewer.showCharacter = function (dest, chr)
@@ -1456,9 +1454,8 @@
             charViewer = new Viewer(canvas, { wheel: true, message: function (t) { msg.text(t || '').toggle(!!t); } });
         }
 
-        var key = chr.race + '-' + chr.sex, keepView = key == charKey;
-        charKey = null;
-        charViewer.loadCharacter(chr, keepView).then(function (shown) { if (shown) charKey = key; });
+        var key = chr.race + '-' + chr.sex;
+        charViewer.loadCharacter(chr, key == charKey).then(function (shown) { if (shown) charKey = key; });
     };
 
     /* "View in 3D" lightbox */
