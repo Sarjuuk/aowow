@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS `dbc_characterfacialhairstyles`;
 DROP TABLE IF EXISTS `dbc_creaturedisplayinfo`;
 DROP TABLE IF EXISTS `dbc_creaturedisplayinfoextra`;
 DROP TABLE IF EXISTS `dbc_creaturemodeldata`;
