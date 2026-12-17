@@ -15,7 +15,8 @@ if (!CLI)
  *
  * Input (MPQ extract in setup/mpqdata/ or --datasrc, original folder names, model folders in <locale>/ or next to it):
  *   the DBCs in $dbcSourceFiles
- *   Creature/, Character/, World/, Item/ObjectComponents/, Item/TextureComponents/, Spells/, Particles/ (*.m2, *00.skin, *.blp) and Textures/BakedNpcTextures/ (*.blp)
+ *   Creature/, Character/, World/, Item/ObjectComponents/, Item/TextureComponents/, Spells/ (*.m2, *00.skin, *.blp),
+ *   Particles/, Interface/Buttons/, Interface/Glues/Models/ and Textures/BakedNpcTextures/ (*.blp)
  *
  * Output:
  *   static/modelviewer/models/npc/<CreatureDisplayInfo.ID>.json
@@ -117,6 +118,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
     private array $texDone   = [];                          // texKey => bool
     private array $build     = [];                          // see openBuild()
     private int   $nWriteErr = 0;                           // output files that could not be written
+    private int   $nNoTex    = 0;                           // particle emitters and ribbons left out, as their texture is missing
 
     private array $itemDisplays = [];                       // ItemDisplayInfo.ID => row
     private array $hairGeo      = [];                       // race => gender => hair style => geoset
@@ -185,6 +187,9 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 return false;
         }
 
+        if ($this->nNoTex)
+            CLI::write('[modelviewer] '.$this->nNoTex.' particle effects were left out, as their texture is missing. Are Particles/, Interface/Buttons/ and Interface/Glues/Models/ extracted? Run it with --force after adding them.', Log::LEVEL_WARN);
+
         if ($open = array_diff($steps, $this->build['steps']))
             CLI::write('[modelviewer] the files of other steps are missing or from an earlier build. Still to run: --'.implode(' --', $open), Log::LEVEL_WARN);
         else if ($n = $this->countOutdated())
@@ -196,15 +201,15 @@ CLISetup::registerSetup("build", new class extends SetupScript
     /**
      * Decides which existing files can stay. Mesh and texture files written since the build started are not converted again,
      * so a build that was interrupted goes on where it stopped, with --force too.
-     * A new build starts for --force once the requested steps are done, and for the meshes when their format changes.
+     * A new build starts for --force, unless it continues an unfinished one with --force, and for the meshes when their format changes.
      *
-     * build.json: format, models and textures:timestamps since when files are up to date, steps:finished ones
+     * build.json: format, models and textures:timestamps since when files are up to date, forced:started with --force, steps:finished ones
      */
     private function openBuild(array $todo) : bool
     {
         $old   = file_exists(self::STATE) ? json_decode(file_get_contents(self::STATE), true) : null;
         $same  = ($old['format'] ?? 0) == self::FORMAT;
-        $force = CLISetup::getOpt('force') && (!$same || !array_diff($todo, $old['steps']));
+        $force = CLISetup::getOpt('force') && (!$same || empty($old['forced']) || !array_diff($todo, $old['steps']));
 
         if ($same && !$force)
         {
@@ -214,7 +219,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             return true;
         }
 
-        $this->build = ['format' => 0, 'models' => 0, 'textures' => $old['textures'] ?? 0, 'steps' => []];
+        $this->build = ['format' => 0, 'models' => 0, 'textures' => $old['textures'] ?? 0, 'forced' => $force, 'steps' => []];
 
         // the start is the time of the file system, as it can differ from the one of this machine
         if (!$this->writeJson(self::STATE, $this->build))
@@ -905,8 +910,14 @@ CLISetup::registerSetup("build", new class extends SetupScript
         for ($i = 0; $i < $n; $i++, $o += 476)
         {
             $p = self::unpackAt('Vid/Vflags/g3pos/vbone/vtex/x16/Cblend/Ctype/x6/vrows/vcols', $m2, $o, 0x34);
-            if (!in_array($p['type'], self::EMITTERS) || !isset($textures[$p['tex']]))
+            if (!in_array($p['type'], self::EMITTERS))
                 continue;
+
+            if (!isset($textures[$p['tex']]))
+            {
+                $this->nNoTex++;
+                continue;
+            }
 
             $e = array(
                 'bone'  => $p['bone'],
@@ -967,7 +978,10 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
             $tex = $textures[self::unpackAt('v', $m2, $r['oTex'], 2)[1]] ?? null;
             if (!$tex)
+            {
+                $this->nNoTex++;
                 continue;
+            }
 
             $out[] = array_filter(array(
                 'bone'    => $r['bone'],
