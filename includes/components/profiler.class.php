@@ -488,7 +488,8 @@ class Profiler
             'features'          => $char['facialStyle'],    // maybe facetype
             'title'             => $char['chosenTitle'] ? (DB::Aowow()->selectCell('SELECT `id` FROM ::titles WHERE `bitIdx` = %i', $char['chosenTitle']) ?? 0) : 0,
             'playedtime'        => $char['totaltime'],
-            'nomodelMask'       => ($char['playerFlags'] & 0x400 ? (1 << SLOT_HEAD) : 0) | ($char['playerFlags'] & 0x800 ? (1 << SLOT_BACK) : 0),
+            // the bits are positions in the slot list of Profiler.js, where the cloak is at 3 and not at SLOT_BACK
+            'nomodelMask'       => ($char['playerFlags'] & 0x400 ? (1 << SLOT_HEAD) : 0) | ($char['playerFlags'] & 0x800 ? (1 << 3) : 0),
             'talenttree1'       => 0,
             'talenttree2'       => 0,
             'talenttree3'       => 0,
