@@ -78,6 +78,8 @@ endif;
                 <div class="clear"></div>
 
 <?php
+    $this->brick('mapper');
+
     $this->brick('markup', ['markup' => $this->article]);
 
 if ($this->transfer):

@@ -3365,6 +3365,47 @@ class SpellBaseResponse extends TemplateResponse implements ICache
             WHERE  tp.`id` = %i',
             Lang::getLocale()->value, Lang::getLocale()->value, Lang::getLocale()->value, Lang::getLocale()->value, $effMV
         );
+/* {"495":[
+    {"coords":[
+        [26.9,43.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 0\u003C\/span\u003E","type":0}],
+        [28,42.2,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 1\u003Cbr \/\u003EWait: 1 minute\u003Cbr \/\u003Eon departure: emit event #15430\u003C\/span\u003E","type":3,"lines":[[26.9,43.7]]}],
+        [28.4,41.3,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 2\u003C\/span\u003E","type":0,"lines":[[28,42.2]]}],
+        [28.6,40,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 3\u003C\/span\u003E","type":0,"lines":[[28.4,41.3]]}],
+        [28.3,38.1,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 4\u003C\/span\u003E","type":0,"lines":[[28.6,40]]}],
+        [27.1,36.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 5\u003C\/span\u003E","type":0,"lines":[[28.3,38.1]]}],
+        [25.3,35.8,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 6\u003C\/span\u003E","type":0,"lines":[[27.1,36.7]]}],
+        [22.9,35.4,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 7\u003C\/span\u003E","type":0,"lines":[[25.3,35.8]]}],
+        [20.6,34.3,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 8\u003C\/span\u003E","type":0,"lines":[[22.9,35.4]]}],
+        [18.2,33.5,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 9\u003C\/span\u003E","type":0,"lines":[[20.6,34.3]]}],
+        [15.1,34.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 10\u003C\/span\u003E","type":0,"lines":[[18.2,33.5]]}],
+        [13.7,38,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 11\u003C\/span\u003E","type":0,"lines":[[15.1,34.7]]}],
+        [13.7,44.9,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 12\u003C\/span\u003E","type":0,"lines":[[13.7,38]]}],
+        [15.3,50.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 13\u003C\/span\u003E","type":0,"lines":[[13.7,44.9]]}],
+        [18.3,55.1,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 14\u003C\/span\u003E","type":0,"lines":[[15.3,50.7]]}],
+        [21.5,53,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 15\u003C\/span\u003E","type":0,"lines":[[18.3,55.1]]}],
+        [20.6,46.5,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 16\u003C\/span\u003E","type":0,"lines":[[21.5,53]]}],
+        [19.8,42.3,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 17\u003C\/span\u003E","type":0,"lines":[[20.6,46.5]]}],
+        [20.9,37.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 18\u003C\/span\u003E","type":0,"lines":[[19.8,42.3]]}],
+        [23.1,36.9,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 19\u003C\/span\u003E","type":0,"lines":[[20.9,37.7]]}],
+        [24.7,39.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 20\u003C\/span\u003E","type":0,"lines":[[23.1,36.9]]}],
+        [24.9,43.3,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 21\u003C\/span\u003E","type":0,"lines":[[24.7,39.7]]}],
+        [26,44.3,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 22\u003C\/span\u003E","type":0,"lines":[[24.9,43.3]]}],
+        [26.9,43.7,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 23\u003C\/span\u003E","type":0,"lines":[[26,44.3]]}],
+        [28,42.2,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 24\u003Cbr \/\u003EWait: 1 minute\u003Cbr \/\u003Eon arrival: emit event #15431\u003C\/span\u003E","type":3,"lines":[[26.9,43.7]]}],
+        [28.4,41.3,{"label":"\u0000$\u003Cbr \/\u003E\u003Cspan class=\"q0\"\u003EWaypoint: 25\u003C\/span\u003E","type":0,"lines":[[28,42.2]]}],
+        [26.9,43.7,{"type":4,"tooltip":{"Zeppelin":{"info":["* Transport"]}}}]
+    ],"count":1}]};
+ */
+        // $this->addDataLoader('zones');
+        // $this->map = array(
+        //     ['parent' => 'mapper-generic'],             // Mapper
+        //     $spawns,                                    // mapperData
+        //     null,                                       // ShowOnMap
+        //     ['Flightpath']                              // foundIn
+        // );
+        // foreach ($spawns as $areaId => $_)
+        //     $this->map[3][$areaId] = ZoneList::getName($areaId);
+
         if ($_)
         {
             $start = Util::localizedString($_, 'start');
