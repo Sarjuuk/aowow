@@ -187,7 +187,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         }
 
         if (!empty($this->build['noTexture']))
-            CLI::write('[modelviewer] particle effects were left out, as their texture is missing. Are Particles/, Interface/Buttons/ and Interface/Glues/Models/ extracted? Add them and run it with --force once all steps are done.', Log::LEVEL_WARN);
+            CLI::write('[modelviewer] particle effects were left out, as their texture is missing. Are Spells/, Particles/, Interface/Buttons/ and Interface/Glues/Models/ extracted? Add them and run it with --force once all steps are done.', Log::LEVEL_WARN);
 
         if ($open = array_diff($steps, $this->build['steps']))
             CLI::write('[modelviewer] the files of other steps are missing or from an earlier build. Still to run: --'.implode(' --', $open), Log::LEVEL_WARN);
