@@ -92,7 +92,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
     {
         if (!self::isRequested())
         {
-            CLI::write('[modelviewer] skipped, run it with --build=modelviewer', CLI::LOG_INFO);
+            CLI::write('[modelviewer] skipped, run it with --build=modelviewer', Log::LEVEL_INFO);
             return true;
         }
 
@@ -109,7 +109,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             $facialGeo[$cfhs['raceId']][$cfhs['sexId']][$cfhs['variationId']] = [100 + $cfhs['geoset1'], 300 + $cfhs['geoset2'], 200 + $cfhs['geoset3']];
 
         $creatureDisplays = DB::Aowow()->selectAssoc(
-           'SELECT    cdi.`id` AS ARRAY_KEY, cmd.`modelName`, cdi.`modelScale`, cdi.`skin1`, cdi.`skin2`, cdi.`skin3`,
+           'SELECT    cdi.`id` AS ARRAY_KEY, cmd.`modelName`, cdi.`creatureModelScale`, cdi.`skin1`, cdi.`skin2`, cdi.`skin3`,
                       cdie.`id` AS "extraId", cdie.`displayRaceId`, cdie.`displaySexId`, cdie.`hairStyleId`, cdie.`hairColorId`, cdie.`facialHairId`, cdie.`textureString`
             FROM      dbc_creaturedisplayinfo cdi
             LEFT JOIN dbc_creaturemodeldata cmd ON cmd.`id` = cdi.`modelId`
@@ -148,7 +148,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $geo = array_merge([0, $hairGeo[$race][$sex][$hairStyle] ?? 1], $facialGeo[$race][$sex][$cd['facialHairId']] ?? [101, 301, 201]);
             }
 
-            $out = ['mesh' => $mesh, 'tex' => (object)$tex, 'scale' => round($cd['modelScale'], 3)];
+            $out = ['mesh' => $mesh, 'tex' => (object)$tex, 'scale' => round($cd['creatureModelScale'], 3)];
             if ($geo !== null)
                 $out['geosets'] = array_values(array_unique($geo));
 
@@ -156,9 +156,9 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $nOk++;
 
             if (($nOk + $nSkip) % 500 == 0)
-                CLI::write(' - '.($nOk + $nSkip).'/'.$total, CLI::LOG_BLANK, true, true);
+                CLI::write(' - '.($nOk + $nSkip).'/'.$total, Log::LEVEL_ALWAYS, true, true);
         }
-        CLI::write('[modelviewer] creature displays: '.$nOk.' written, '.$nSkip.' without model data', CLI::LOG_OK);
+        CLI::write('[modelviewer] creature displays: '.$nOk.' written, '.$nSkip.' without model data', Log::LEVEL_OK);
 
         $nOk = $nSkip = 0;
         $objectModels = DB::Aowow()->selectCol('SELECT `id` AS ARRAY_KEY, `modelName` FROM dbc_gameobjectdisplayinfo ORDER BY `id`') ?: [];
@@ -174,7 +174,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             if ($this->writeJson(self::DEST.'models/object/'.$id.'.json', ['mesh' => $mesh, 'tex' => new \stdClass(), 'scale' => 1]))
                 $nOk++;
         }
-        CLI::write('[modelviewer] gameobject displays: '.$nOk.' written, '.$nSkip.' without model data or WMO', CLI::LOG_OK);
+        CLI::write('[modelviewer] gameobject displays: '.$nOk.' written, '.$nSkip.' without model data or WMO', Log::LEVEL_OK);
 
         $this->convertCharacters($hairGeo);
 
@@ -246,13 +246,13 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 $nOk++;
 
             if (($nOk + $nSkip) % 1000 == 0)
-                CLI::write(' - '.($nOk + $nSkip).'/'.count($itemDisplays), CLI::LOG_BLANK, true, true);
+                CLI::write(' - '.($nOk + $nSkip).'/'.count($itemDisplays), Log::LEVEL_ALWAYS, true, true);
         }
-        CLI::write('[modelviewer] item displays: '.$nOk.' written, '.$nSkip.' without model or textures', CLI::LOG_OK);
+        CLI::write('[modelviewer] item displays: '.$nOk.' written, '.$nSkip.' without model or textures', Log::LEVEL_OK);
 
         if ($this->nWriteErr)
         {
-            CLI::write('[modelviewer] '.$this->nWriteErr.' files could not be written to '.self::DEST, CLI::LOG_ERROR);
+            CLI::write('[modelviewer] '.$this->nWriteErr.' files could not be written to '.self::DEST, Log::LEVEL_ERROR);
             return false;
         }
 
@@ -279,7 +279,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
             {
                 if (!($mesh = $this->convertMesh('Character/'.$folder.'/'.$gender.'/'.$folder.$gender)))
                 {
-                    CLI::write('[modelviewer] no character model for '.$folder.' '.$gender, CLI::LOG_WARN);
+                    CLI::write('[modelviewer] no character model for '.$folder.' '.$gender, Log::LEVEL_WARN);
                     continue;
                 }
 
@@ -302,7 +302,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                     $nOk++;
             }
         }
-        CLI::write('[modelviewer] characters: '.$nOk.' written', CLI::LOG_OK);
+        CLI::write('[modelviewer] characters: '.$nOk.' written', Log::LEVEL_OK);
     }
 
     // client files may sit in the locale directory (setup/mpqdata/enus/Creature/...) or next to it
@@ -359,7 +359,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         }
         catch (\UnexpectedValueException $e)
         {
-            CLI::write('[modelviewer] '.$m2File.': '.$e->getMessage(), CLI::LOG_WARN);
+            CLI::write('[modelviewer] '.$m2File.': '.$e->getMessage(), Log::LEVEL_WARN);
             return null;
         }
 
@@ -504,7 +504,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $blp = new BLP2File($src);
         if ($blp->error || !($im = $blp->exportGD()))
         {
-            CLI::write('[modelviewer] '.$src.': '.($blp->error ?: 'unreadable BLP'), CLI::LOG_WARN);
+            CLI::write('[modelviewer] '.$src.': '.($blp->error ?: 'unreadable BLP'), Log::LEVEL_WARN);
             return null;
         }
 
@@ -533,7 +533,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         // json_encode fails on NAN/INF from malformed vertex data; writing its false would leave an empty file that later runs skip
         if (($json = json_encode($data, JSON_UNESCAPED_SLASHES)) === false)
         {
-            CLI::write('[modelviewer] '.$file.' not written: '.json_last_error_msg(), CLI::LOG_WARN);
+            CLI::write('[modelviewer] '.$file.' not written: '.json_last_error_msg(), Log::LEVEL_WARN);
             return false;
         }
 
