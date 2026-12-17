@@ -104,13 +104,16 @@ When you've created your admin account you are done.
 
 #### 8. Optional: 3D model viewer
 NPC, object and item pages can show their model in 3D below the Quick Facts, rendered in the browser with WebGL from your own client data. "View in 3D" opens a larger view. The profiler shows the character with its looks and equipment. It is disabled by default.
- * Additionally extract these directories from the client archives into `setup/mpqdata/` (or `setup/mpqdata/<localeCode>/`): `Creature/`, `Character/`, `World/`, `Item/ObjectComponents/`, `Item/TextureComponents/` and `Textures/BakedNpcTextures/`.
+ * Additionally extract these directories from the client archives into `setup/mpqdata/` (or `setup/mpqdata/<localeCode>/`): `Creature/`, `Character/`, `World/`, `Item/ObjectComponents/`, `Item/TextureComponents/`, `Textures/BakedNpcTextures/`, `Spells/`, `Particles/`, `Interface/Buttons/` and `Interface/Glues/Models/`. The last four hold the glows on weapons and the textures of particles.
  * Run `php aowow --build=modelviewer`. It converts the models to `static/modelviewer/models/` and their textures to `static/modelviewer/textures2/`. This takes a while and the site stays in maintenance mode until it finishes. Add `--force` to convert everything again.
+   * If the build is interrupted, run the same command again. It goes on where it stopped, with `--force` too.
+   * It can be split into `--npc-models`, `--object-models`, `--character-models` and `--item-models`, e.g. `php aowow --build=modelviewer --item-models`. Run all four at least once.
+   * After an update of AoWoW it converts the models again if their file format changed. Without a finished build after that some effects can be missing.
  * Enable `MODELVIEWER_3D` via `php aowow --configure`. Clear the page cache afterwards, as cached pages keep their old state until they expire.
 
 To serve the model files from another host, copy both directories there and set `MODELVIEWER_URL` to the directory containing `models/` and `textures2/`. Without it they are loaded from `STATIC_URL/modelviewer/`. Whenever that host differs from your AoWoW site, it must send an `Access-Control-Allow-Origin` header for your site, as WebGL refuses cross-origin textures otherwise. With `MODELVIEWER_URL` set AoWoW can't check beforehand whether a model exists, so "View in 3D" may also be offered where the viewer then reports that no model is available.
 
-Models play their most common idle animation in a loop. NPCs are shown with their armor and the weapons from `creature_equip_template`, held or put away depending on their `SheathState`. Weapons, shields, helmets and shoulders are shown on their own (helmets on the human male variant). Other armor is shown worn by a character, with a race and gender picker. Particles, ribbons, texture animations, enchantment visuals and guild emblems on tabards are not shown and WMO based gameobjects (large buildings, ships) are not converted.
+Models play their most common idle animation in a loop. NPCs are shown with their armor and the weapons from `creature_equip_template`, held or put away depending on their `SheathState`. Weapons, shields, helmets and shoulders are shown on their own (helmets on the human male variant). Other armor is shown worn by a character, with a race and gender picker. The glow of a weapon (its item visual) is shown everywhere the weapon is, in the profiler the one of its enchantment replaces it. Temporary enchantments, rotating textures, particles along a path and guild emblems on tabards are not shown and WMO based gameobjects (large buildings, ships) are not converted.
 
 
 ## Troubleshooting
