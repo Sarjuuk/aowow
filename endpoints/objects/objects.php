@@ -75,7 +75,7 @@ class ObjectsBaseResponse extends TemplateResponse implements ICache
 
         array_unshift($this->title, $this->h1);
         if ($this->category)
-            array_unshift($this->title, Lang::gameObject('cat', $this->category[0]));
+            array_unshift($this->title, Lang::gameobject('cat', $this->category[0]));
 
 
         /****************/
@@ -116,7 +116,7 @@ class ObjectsBaseResponse extends TemplateResponse implements ICache
     {
         $keywords = [$this->h1];
         if ($this->category && $this->category[0])          // dnd 'Other' catg
-            array_unshift($keywords, Lang::gameObject('cat', $this->category[0]));
+            array_unshift($keywords, Lang::gameobject('cat', $this->category[0]));
 
         $this->metaTags[] = ['property' => 'og:title', 'content' => reset($keywords)];
         $this->metaTags[] = ['property' => 'og:type',  'content' => 'website'];

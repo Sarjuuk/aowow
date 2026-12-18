@@ -40,7 +40,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
     {
         $this->subject = new GameObjectList(array(['id', $this->typeId]));
         if ($this->subject->error)
-            $this->generateNotFound(Lang::game('object'), Lang::gameObject('notFound'));
+            $this->generateNotFound(Lang::game('object'), Lang::gameobject('notFound'));
 
         $this->h1 = UIText::unescapeUISequences($this->subject->getField('name', true), Lang::FMT_HTML);
 
@@ -166,7 +166,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 switch($type)
                 {
                     case LOCK_TYPE_ITEM:
-                        $l[] = Lang::gameObject('key').Lang::main('colon').$str;
+                        $l[] = Lang::gameobject('key').Lang::main('colon').$str;
                         break;
                     case LOCK_TYPE_SKILL:                   // don't display lockpicking twice
                         if ($_typeCat != -5 || $property != 1)
@@ -185,7 +185,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
         if ($_ = $this->subject->getField('linkedTrap'))
         {
             $this->extendGlobalIds(Type::OBJECT, $_);
-            $infobox[] = Lang::gameObject('trap').Lang::main('colon').'[object='.$_.']';
+            $infobox[] = Lang::gameobject('trap').Lang::main('colon').'[object='.$_.']';
         }
 
         // trap for X (note: moved to lv-tabs)
@@ -199,7 +199,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 if (!is_null(GameObjectListFilter::getCriteriaIndex(50, $_)))
                     $n = '[url=?objects&filter=cr=50;crs='.$_.';crv=0]'.$n.'[/url]';
 
-                $infobox[] = '[tooltip name=focus]'.Lang::gameObject('focusDesc').'[/tooltip][span class=tip tooltip=focus]'.Lang::gameObject('focus').Lang::main('colon').$n.'[/span]';
+                $infobox[] = '[tooltip name=focus]'.Lang::gameobject('focusDesc').'[/tooltip][span class=tip tooltip=focus]'.Lang::gameobject('focus').Lang::main('colon').$n.'[/span]';
             }
         }
 
@@ -209,7 +209,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
             $buff = Lang::spell('spellModOp', SPELLMOD_CHARGES).Lang::main('colon').Util::createNumRange($min, $max);
 
             // ore veins don't have charges in 335a, but the functionality is still there
-            $infobox[] = $restock > 1 ? '[tooltip name=restock]'.Lang::gameObject('restock', [DateTime::formatTimeElapsed($restock * 1000)]).'[/tooltip][span class=tip tooltip=restock]'.$buff.'[/span]' : $buff;
+            $infobox[] = $restock > 1 ? '[tooltip name=restock]'.Lang::gameobject('restock', [DateTime::formatTimeElapsed($restock * 1000)]).'[/tooltip][span class=tip tooltip=restock]'.$buff.'[/span]' : $buff;
         }
 
         // meeting stone (only on type: OBJECT_MEETINGSTONE)
@@ -225,7 +225,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
         // capture area (only on type: OBJECT_CAPTURE_POINT)
         if ([$minPlayer, $maxPlayer, $minTime, $maxTime, $radius] = $this->subject->getField('capture'))
         {
-            $buff = Lang::gameObject('capturePoint');
+            $buff = Lang::gameobject('capturePoint');
 
             if ($minTime > 1 || $minPlayer || $radius)
                 $buff .= Lang::main('colon').'[ul]';
@@ -246,7 +246,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
         }
 
         // id
-        $infobox[] = Lang::gameObject('id') . $this->typeId;
+        $infobox[] = Lang::gameobject('id') . $this->typeId;
 
         // original name
         if (Lang::getLocale() != Locale::EN)
@@ -319,7 +319,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 ['parent' => 'mapper-generic'],             // Mapper
                 $spawns,                                    // mapperData
                 null,                                       // ShowOnMap
-                [Lang::gameObject('foundIn')]               // foundIn
+                [Lang::gameobject('foundIn')]               // foundIn
             );
             foreach ($spawns as $areaId => $_)
                 $this->map[3][$areaId] = ZoneList::getName($areaId);
@@ -571,7 +571,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
             {
                 $tabData = array(
                     'data' => $focusSpells->getListviewData(),
-                    'name' => Lang::gameObject('focus'),
+                    'name' => Lang::gameobject('focus'),
                     'id'   => 'focus-for'
                 );
 
@@ -597,7 +597,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
             $this->addDataLoader('zones');
             $this->lvTabs->addListviewTab(new Listview(array(
                 'data' => $trigger->getListviewData(),
-                'name' => Lang::gameObject('triggeredBy'),
+                'name' => Lang::gameobject('triggeredBy'),
                 'id'   => 'triggerd-by',
                 'note' => sprintf(Util::$filterResultString, '?objects=6')
             ), GameObjectList::$brickFile));
@@ -673,7 +673,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 $this->addDataLoader('zones');
                 $this->lvTabs->addListviewTab(new Listview(array(
                     'data' => $passengers->getListviewData(),
-                    'name' => Lang::gameObject('passengers'),
+                    'name' => Lang::gameobject('passengers'),
                     'id'   => 'npc-passengers'
                 ), CreatureList::$brickFile));
             }
@@ -689,7 +689,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 $this->addDataLoader('zones');
                 $this->lvTabs->addListviewTab(new Listview(array(
                     'data' => $passengers->getListviewData(),
-                    'name' => Lang::gameObject('passengers'),
+                    'name' => Lang::gameobject('passengers'),
                     'id'   => 'object-passengers'
                 ), GameObjectList::$brickFile));
             }
@@ -736,7 +736,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
         if (!$desc)
         {
             $desc  = Lang::meta('description', 'genPage', $keywords);
-            $desc .= ' '.Lang::gameObject('unkPosition');
+            $desc .= ' '.Lang::gameobject('unkPosition');
         }
 
         if ($this->metaReqSkill)
@@ -744,7 +744,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
 
         if ($_ = $this->subject->getField('typeCat'))
         {
-            if ($_ = Lang::gameObject('cat', $_))
+            if ($_ = Lang::gameobject('cat', $_))
             {
                 $keywords[] = $_;
                 $desc .= ' '.Lang::meta('inCategory', [$_]);

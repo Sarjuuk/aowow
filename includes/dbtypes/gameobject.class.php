@@ -35,7 +35,7 @@ class GameObjectList extends DBTypeList
         foreach ($this->iterate() as $_id => &$curTpl)
         {
             if (!$curTpl['name_loc'.Lang::getLocale()->value])
-                $curTpl['name_loc'.Lang::getLocale()->value] = Lang::gameObject('unnamed', [$_id]);
+                $curTpl['name_loc'.Lang::getLocale()->value] = Lang::gameobject('unnamed', [$_id]);
 
             // unpack miscInfo
             $curTpl['transport'] =
@@ -110,7 +110,7 @@ class GameObjectList extends DBTypeList
 
         // WH - non standard
         if ($this->curTpl['typeCat'])
-            if ($_ = Lang::gameObject('type', $this->curTpl['typeCat']))
+            if ($_ = Lang::gameobject('type', $this->curTpl['typeCat']))
                 $x .= '<tr><td>'.$_.'</td></tr>';
 
         # Locked #
