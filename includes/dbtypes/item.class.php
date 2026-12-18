@@ -1183,7 +1183,7 @@ class ItemList extends DBTypeList
 
                 // omit ITEM_SPELL_CHARGES_NONE
                 if (($ch = $this->curTpl['spellCharges'.$i]) && $ch != -1)
-                    $x .= '<span class="q1">'.Lang::item('charges', [$ch]).'</span><br />';
+                    $x .= '<span class="q1">'.Lang::item('charges', [abs($ch)]).'</span><br />';
 
                 # Create Item #
 
@@ -1239,7 +1239,7 @@ class ItemList extends DBTypeList
 
                 // ITEM_SPELL_CHARGES
                 if (($ch = $enchantment['charges']) && $ch != -1)
-                    $useText = Lang::main('parensFmt', [$useText, Lang::item('charges', [$ch])]);
+                    $useText = Lang::main('parensFmt', [$useText, Lang::item('charges', [abs($ch)])]);
 
                 // no need to link spell. This can only ever be displayed in tooltip popups.
                 $x .= '<span class="q2">'.$useText.'</span><br />';
