@@ -2866,7 +2866,7 @@ class SpellBaseResponse extends TemplateResponse implements ICache
 
     private function effectMVObjectAction(int $effIdOrAura, int $effMin, int $effMax, int $effMV, int $effMVB) : array
     {
-        if ($effMV && ($_ = Lang::gameobject('actions', $effMV)))
+        if ($effMV && ($_ = Lang::gameObject('actions', $effMV)))
             $nameMV = $this->fmtStaffTip($_, 'MiscValue: '.$effMV);
 
         return [$nameMV ?? null, null, null, null];
