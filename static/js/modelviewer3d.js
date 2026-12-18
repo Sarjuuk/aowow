@@ -904,7 +904,7 @@
         var gl, prog, fxProg, loc = {}, fxLoc = {}, fallbackTex, fxBuffer,
             textures = {},                                  // texture key => [WebGL texture, number of uses]
             model  = null,
-            cam    = { yaw: 0, pitch: 0.15, dist: 10 },
+            cam    = { yaw: 0, pitch: 0.15, dist: 10, pan: [0, 0] },
             drag   = null,
             frame  = 0,
             inView = true,
@@ -1294,6 +1294,7 @@
             cam.yaw   = yaw != null ? yaw : (upright ? Math.PI / 2 : 0); // blades and axe heads face the side
             cam.pitch = 0.15;
             cam.dist  = 0;
+            cam.pan   = [0, 0];
 
             // the model itself has to fit from all sides, what it holds only in the first view
             var dir   = viewDir(),
@@ -1398,8 +1399,12 @@
             if (!model)
                 return;
 
-            var c    = model.center,
-                dir  = viewDir(),
+            var dir  = viewDir(),
+                right = norm(cross([0, 0, 1], dir)),
+                up    = cross(dir, right),
+                c     = [model.center[0] + right[0] * cam.pan[0] + up[0] * cam.pan[1],
+                         model.center[1] + right[1] * cam.pan[0] + up[1] * cam.pan[1],
+                         model.center[2] + right[2] * cam.pan[0] + up[2] * cam.pan[1]],
                 eye  = [c[0] + dir[0] * cam.dist, c[1] + dir[1] * cam.dist, c[2] + dir[2] * cam.dist],
                 vp   = mul(perspective(FOV, canvas.width / canvas.height, cam.dist / 100, cam.dist + model.radius * 4), lookAt(eye, c, [0, 0, 1])),
                 play = model.moves && !still;
@@ -1483,14 +1488,18 @@
 
         canvas.addEventListener('mousedown', function (e)
         {
-            drag = pointer(e);
-            e.preventDefault();
+            if (e.button == 0 || e.button == 2)
+            {
+                drag = { point: pointer(e), pan: e.button == 2 || e.ctrlKey };
+                e.preventDefault();
+            }
         });
+        canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
         // one finger drags the model; the page can still scroll with a vertical swipe outside the canvas
         canvas.addEventListener('touchstart', function (e)
         {
-            drag = pointer(e);
+            drag = { point: pointer(e), pan: false };
         }, { passive: true });
 
         var onMove = function (e)
@@ -1498,10 +1507,22 @@
             if (!drag)
                 return;
 
-            var p = pointer(e);
-            cam.yaw  -= (p[0] - drag[0]) * 0.01;
-            cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + (p[1] - drag[1]) * 0.01));
-            drag = p;
+            var p = pointer(e),
+                dx = p[0] - drag.point[0],
+                dy = p[1] - drag.point[1];
+
+            if (drag.pan)
+            {
+                var scale = 2 * cam.dist * Math.tan(FOV / 2) / (canvas.clientHeight || canvas.height);
+                cam.pan[0] -= dx * scale;
+                cam.pan[1] += dy * scale;
+            }
+            else
+            {
+                cam.yaw  -= dx * 0.01;
+                cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * 0.01));
+            }
+            drag.point = p;
             redraw();
             if (e.cancelable)
                 e.preventDefault();
