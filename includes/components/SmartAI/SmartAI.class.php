@@ -95,7 +95,7 @@ trait SmartHelper
 
         $gf = [];
         for ($i = 1; $i <= GO_FLAG_DESTROYED; $i <<= 1)
-            if (($flags & $i) && ($x = Lang::gameObject('goFlags', $i)))
+            if (($flags & $i) && ($x = Lang::gameobject('goFlags', $i)))
                 $gf[] = $x;
 
         return Lang::concat($gf ?: [Lang::smartAI('empty')]);

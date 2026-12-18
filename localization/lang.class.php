@@ -29,7 +29,7 @@ class Lang
     private static array $currency;
     private static array $event;
     private static array $faction;
-    private static array $gameObject;
+    private static array $gameobject;
     private static array $icon;
     private static array $item;
     private static array $itemset;
