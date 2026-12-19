@@ -21,6 +21,13 @@ class Profiler
     public const int    COMPLETION_EXCLUDE = 1;
     public const int    COMPLETION_INCLUDE = 2;
 
+    public const int    CHAR_HIDE_HELM   = 0x400;           // PLAYER_FLAGS_HIDE_HELM
+    public const int    CHAR_HIDE_CLOAK  = 0x800;           // PLAYER_FLAGS_HIDE_CLOAK
+
+    // bit positions in nomodelMask follow the slot list of Profiler.js, not the SLOT_* CharacterSlot ids
+    public const int    NOMODEL_BIT_HEAD = 0;
+    public const int    NOMODEL_BIT_BACK = 3;
+
     public const array  REGIONS      = array(               // see cfg_categories.dbc
         'us' => [2, 3, 4, 5],                               // US (us, oceanic, latin america, americas - tournament)
         'eu' => [8, 9, 10, 11, 12, 13],                     // EU (english, german, french, spanish, russian, eu - tournament)
@@ -488,8 +495,7 @@ class Profiler
             'features'          => $char['facialStyle'],    // maybe facetype
             'title'             => $char['chosenTitle'] ? (DB::Aowow()->selectCell('SELECT `id` FROM ::titles WHERE `bitIdx` = %i', $char['chosenTitle']) ?? 0) : 0,
             'playedtime'        => $char['totaltime'],
-            // the bits are positions in the slot list of Profiler.js, where the cloak is at 3 and not at SLOT_BACK
-            'nomodelMask'       => ($char['playerFlags'] & 0x400 ? (1 << SLOT_HEAD) : 0) | ($char['playerFlags'] & 0x800 ? (1 << 3) : 0),
+            'nomodelMask'       => ($char['playerFlags'] & self::CHAR_HIDE_HELM ? (1 << self::NOMODEL_BIT_HEAD) : 0) | ($char['playerFlags'] & self::CHAR_HIDE_CLOAK ? (1 << self::NOMODEL_BIT_BACK) : 0),
             'talenttree1'       => 0,
             'talenttree2'       => 0,
             'talenttree3'       => 0,
