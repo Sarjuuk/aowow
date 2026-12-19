@@ -254,11 +254,12 @@ CLISetup::registerSetup("build", new class extends SetupScript
         $this->writeJson(self::STATE, $this->build);
     }
 
-    // model files of format 2 and older were plain .json, nothing reads them now
+    // model files of format 2 and older were plain .json, nothing reads them now;
+    // UNIX_PATHS keeps the path comparable with STATE on Windows, else build.json gets deleted
     private function removeJsonModels() : void
     {
         $n = 0;
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::DEST.'models', \FilesystemIterator::SKIP_DOTS)) as $file)
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::DEST.'models', \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::UNIX_PATHS)) as $file)
             if ($file->isFile() && $file->getExtension() == 'json' && $file->getPathname() != self::STATE && unlink($file->getPathname()))
                 $n++;
 
