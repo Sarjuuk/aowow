@@ -13,7 +13,7 @@ define('OS_WIN', substr(PHP_OS, 0, 3) == 'WIN');            // OS_WIN as per com
 define('CLI', PHP_SAPI === 'cli');
 
 
-$reqExt = ['SimpleXML', 'gd', 'mysqli', 'mbstring', 'fileinfo', 'intl'/*, 'gmp'*/];
+$reqExt = ['SimpleXML', 'gd', 'mysqli', 'mbstring', 'fileinfo', 'intl', 'zlib'/*, 'gmp'*/];
 $badExt = [];
 $error  = '';
 if ($ext = array_filter($reqExt, fn($x) => !extension_loaded($x)))
