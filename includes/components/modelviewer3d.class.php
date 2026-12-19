@@ -41,7 +41,7 @@ class ModelViewer3D
         [$kind, $jsType] = self::KINDS[$type];
 
         // with local files we know up front whether a model exists for this display
-        if (!Cfg::get('MODELVIEWER_URL') && !file_exists(self::LOCAL_DIR.$kind.'/'.$displayId.'.json'))
+        if (!Cfg::get('MODELVIEWER_URL') && !file_exists(self::LOCAL_DIR.$kind.'/'.$displayId.'.mvz'))
             return false;
 
         $button = ['type' => $jsType, 'typeId' => $typeId, 'displayId' => $displayId];
@@ -74,6 +74,7 @@ class ModelViewer3D
 
         return array(
             [SC_JS_STRING, 'var g_modelViewer3d = '.Util::toJSON($opt).';'],
+            [SC_JS_FILE,   'js/pako_inflate.min.js'],
             [SC_JS_FILE,   'js/modelviewer3d.js']
         );
     }

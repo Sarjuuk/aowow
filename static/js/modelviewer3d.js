@@ -153,6 +153,10 @@
         return (window.g_modelViewer3d && g_modelViewer3d.url) || (g_staticUrl + '/modelviewer');
     }
 
+    // highest version of the model files this script reads, see setup/tools/filegen/modelviewer.ss.php
+    var MVZ_FORMAT = 3;
+
+    // .mvz: magic "AOMV", uint32 format version, uint32 offset of the data, then the JSON as a zlib stream
     function getJSON(url)
     {
         return fetch(url).then(function (r)
@@ -160,14 +164,37 @@
             if (!r.ok)
                 throw new Error(url + ': ' + r.status);
 
-            return r.json();
+            return r.arrayBuffer();
+        }).then(function (buf)
+        {
+            var view = new DataView(buf);
+            if (buf.byteLength < 12 || String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3)) != 'AOMV')
+                throw new Error(url + ': not a model file');
+
+            var version = view.getUint32(4, true),
+                offset  = view.getUint32(8, true);
+            if (version > MVZ_FORMAT)
+                throw new Error(url + ': format ' + version + ' is newer than this viewer');
+
+            var data;
+            try
+            {
+                data = pako.inflate(new Uint8Array(buf, offset), { toText: true });
+            }
+            catch (err)
+            {
+                console.log('Decompression error: ' + err);
+                throw err;
+            }
+
+            return JSON.parse(data);
         });
     }
 
     var jsonCache = {};
     function cachedJSON(path)
     {
-        var url = baseUrl() + '/models/' + path + '.json';
+        var url = baseUrl() + '/models/' + path + '.mvz';
         if (!jsonCache[url])
         {
             jsonCache[url] = getJSON(url);

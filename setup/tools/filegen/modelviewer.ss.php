@@ -19,14 +19,17 @@ if (!CLI)
  *   Particles/, Interface/Buttons/, Interface/Glues/Models/ and Textures/BakedNpcTextures/ (*.blp)
  *
  * Output:
- *   static/modelviewer/models/npc/<CreatureDisplayInfo.ID>.json
- *   static/modelviewer/models/object/<GameObjectDisplayInfo.ID>.json
- *   static/modelviewer/models/item/<ItemDisplayInfo.ID>.json     own model (weapons, helmets, ...) and/or what it looks like worn (body textures, geosets, cape)
- *   static/modelviewer/models/character/<race>-<gender>.json     playable characters with all their skins, faces, hair styles and facial features; the JS composites worn items onto their skin
- *   static/modelviewer/models/visuals.json                effect models of item visuals and the visuals of enchantments
- *   static/modelviewer/models/mesh/<model path>.json      geometry of the highest LOD (.skin 00), bones with one idle animation, attachment points, particles, ribbons
+ *   static/modelviewer/models/npc/<CreatureDisplayInfo.ID>.mvz
+ *   static/modelviewer/models/object/<GameObjectDisplayInfo.ID>.mvz
+ *   static/modelviewer/models/item/<ItemDisplayInfo.ID>.mvz      own model (weapons, helmets, ...) and/or what it looks like worn (body textures, geosets, cape)
+ *   static/modelviewer/models/character/<race>-<gender>.mvz      playable characters with all their skins, faces, hair styles and facial features; the JS composites worn items onto their skin
+ *   static/modelviewer/models/visuals.mvz                 effect models of item visuals and the visuals of enchantments
+ *   static/modelviewer/models/mesh/<model path>.mvz       geometry of the highest LOD (.skin 00), bones with one idle animation, attachment points, particles, ribbons
  *   static/modelviewer/models/build.json                  progress, see openBuild()
  *   static/modelviewer/textures2/<texture path>.png
+ *
+ * .mvz: little-endian header (magic "AOMV", uint32 format version = FORMAT, uint32 offset of the data = 12), then the JSON
+ * compressed as a zlib stream (gzcompress), which the browser inflates with pako
  *
  * WMO gameobjects (large buildings, ships) are not converted. Helmets on their own use the human male model.
  */
@@ -57,8 +60,13 @@ CLISetup::registerSetup("build", new class extends SetupScript
     private const string DEST  = 'static/modelviewer/';
     private const string STATE = self::DEST.'models/build.json';
 
-    // increase when the content of the mesh files changes, so they are all converted again
-    private const int FORMAT = 2;
+    // increase when the content of the mesh files changes, so they are all converted again;
+    // static/js/modelviewer3d.js refuses files newer than its MVZ_FORMAT, so raise that one with it
+    private const int FORMAT = 3;
+
+    // model files, see the header of this file
+    private const string EXT   = '.mvz';
+    private const string MAGIC = 'AOMV';
 
     // M2 texture types
     private const int TEX_HARDCODED = 0;
@@ -151,6 +159,8 @@ CLISetup::registerSetup("build", new class extends SetupScript
             return false;
         }
 
+        $this->removeJsonModels();
+
         foreach (DB::Aowow()->selectAssoc('SELECT `raceId`, `sexId`, `variationId`, `geosetId` FROM dbc_charhairgeosets ORDER BY `id`') ?: [] as $chg)
             $this->hairGeo[$chg['raceId']][$chg['sexId']][$chg['variationId']] = $chg['geosetId'] ?: 1;
 
@@ -242,6 +252,18 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         $this->build['noTexture'] = true;
         $this->writeJson(self::STATE, $this->build);
+    }
+
+    // model files of format 2 and older were plain .json, nothing reads them now
+    private function removeJsonModels() : void
+    {
+        $n = 0;
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::DEST.'models', \FilesystemIterator::SKIP_DOTS)) as $file)
+            if ($file->isFile() && $file->getExtension() == 'json' && $file->getPathname() != self::STATE && unlink($file->getPathname()))
+                $n++;
+
+        if ($n)
+            CLI::write('[modelviewer] removed '.$n.' .json model files of an earlier format', Log::LEVEL_INFO);
     }
 
     // $type: models or textures
@@ -337,7 +359,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 }
             }
 
-            if ($this->writeJson(self::DEST.'models/npc/'.$id.'.json', $out))
+            if ($this->writeModel(self::DEST.'models/npc/'.$id.self::EXT, $out))
                 $nOk++;
 
             if (($nOk + $nSkip) % 500 == 0)
@@ -359,7 +381,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 continue;
             }
 
-            if ($this->writeJson(self::DEST.'models/object/'.$id.'.json', ['mesh' => $mesh, 'tex' => new \stdClass(), 'scale' => 1]))
+            if ($this->writeModel(self::DEST.'models/object/'.$id.self::EXT, ['mesh' => $mesh, 'tex' => new \stdClass(), 'scale' => 1]))
                 $nOk++;
         }
         CLI::write('[modelviewer] gameobject displays: '.$nOk.' written, '.$nSkip.' without model data or WMO', Log::LEVEL_OK);
@@ -456,7 +478,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                 continue;
             }
 
-            if ($this->writeJson(self::DEST.'models/item/'.$id.'.json', $out))
+            if ($this->writeModel(self::DEST.'models/item/'.$id.self::EXT, $out))
                 $nOk++;
 
             if (($nOk + $nSkip) % 1000 == 0)
@@ -489,7 +511,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         if (count($missing) * 2 > count($effects))
             CLI::write('[modelviewer] '.count($missing).' of '.count($effects).' effect models for item visuals are missing. Is Spells/ extracted?', Log::LEVEL_WARN);
 
-        if ($this->writeJson(self::DEST.'models/visuals.json', ['visuals' => (object)$visuals, 'enchants' => (object)$enchants]))
+        if ($this->writeModel(self::DEST.'models/visuals'.self::EXT, ['visuals' => (object)$visuals, 'enchants' => (object)$enchants]))
             CLI::write('[modelviewer] item visuals: '.count($visuals).' written, used by '.count($enchants).' enchantments', Log::LEVEL_OK);
 
         return $visuals;
@@ -546,7 +568,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
                         $out['hair'][$style]['tex'][$color] = [$tex($t[0]), $tex($t[1]), $tex($t[2])];
                 }
 
-                if ($this->writeJson(self::DEST.'models/character/'.$race.'-'.$sex.'.json', $out))
+                if ($this->writeModel(self::DEST.'models/character/'.$race.'-'.$sex.self::EXT, $out))
                     $nOk++;
             }
         }
@@ -589,7 +611,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
 
         $this->meshDone[$key] = false;
 
-        $out = self::DEST.'models/mesh/'.$key.'.json';
+        $out = self::DEST.'models/mesh/'.$key.self::EXT;
         if ($this->isUpToDate($out, 'models'))
         {
             $this->meshDone[$key] = true;
@@ -619,7 +641,7 @@ CLISetup::registerSetup("build", new class extends SetupScript
         if (!$json)
             return null;
 
-        if (!$this->writeJson($out, $json))
+        if (!$this->writeModel($out, $json))
             return null;
 
         $this->meshDone[$key] = true;
@@ -1133,7 +1155,13 @@ CLISetup::registerSetup("build", new class extends SetupScript
         return $key;
     }
 
-    private function writeJson(string $file, array $data) : bool
+    // model files for the viewer; build.json stays plain JSON
+    private function writeModel(string $file, array $data) : bool
+    {
+        return $this->writeJson($file, $data, true);
+    }
+
+    private function writeJson(string $file, array $data, bool $packed = false) : bool
     {
         if (!Util::writeDir(dirname($file)))
         {
@@ -1146,6 +1174,18 @@ CLISetup::registerSetup("build", new class extends SetupScript
         {
             CLI::write('[modelviewer] '.$file.' not written: '.json_last_error_msg(), Log::LEVEL_WARN);
             return false;
+        }
+
+        if ($packed)
+        {
+            if (($zlib = gzcompress($json, 9)) === false)
+            {
+                CLI::write('[modelviewer] '.$file.' not written: compression failed', Log::LEVEL_WARN);
+                $this->nWriteErr++;
+                return false;
+            }
+
+            $json = pack('a4VV', self::MAGIC, self::FORMAT, 12).$zlib;
         }
 
         // written aside and renamed, so an interrupted run can't leave a truncated file that later runs skip;
