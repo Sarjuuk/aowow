@@ -15,8 +15,9 @@ if (!CLI)
  *
  * Input (MPQ extract in setup/mpqdata/ or --datasrc, original folder names, model folders in <locale>/ or next to it):
  *   the DBCs in $dbcSourceFiles
- *   Creature/, Character/, World/, Item/ObjectComponents/, Item/TextureComponents/, Spells/ (*.m2, *00.skin, *.blp),
+ *   Creature/, Character/, Item/ObjectComponents/, Item/TextureComponents/, Spells/ (*.m2, *00.skin, *.blp),
  *   Particles/, Interface/Buttons/, Interface/Glues/Models/ and Textures/BakedNpcTextures/ (*.blp)
+ *   World/ (only *.m2, *.skin, *.blp, not Maps/ or the .wmo files)
  *
  * Output:
  *   static/modelviewer/models/npc/<CreatureDisplayInfo.ID>.mvz
