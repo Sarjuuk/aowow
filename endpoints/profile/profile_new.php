@@ -43,6 +43,8 @@ class ProfileNewResponse extends TemplateResponse
 
     protected function generate() : void
     {
+        $this->addScript(...ModelViewer3D::profilerScripts());
+
         array_unshift($this->title, Util::ucFirst(Lang::game('profile')));
 
         parent::generate();

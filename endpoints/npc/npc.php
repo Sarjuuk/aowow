@@ -348,8 +348,11 @@ class NpcBaseResponse extends TemplateResponse implements ICache
         $this->redButtons   = array(
             BUTTON_WOWHEAD => true,
             BUTTON_LINKS   => ['type' => $this->type, 'typeId' => $this->typeId],
-            BUTTON_VIEW3D  => /* ['type' => Type::NPC, 'typeId' => $this->typeId, 'displayId' => $this->subject->getRandomModelId()] */ false // disabled due to missing models+textures
+            BUTTON_VIEW3D  => ModelViewer3D::button(Type::NPC, $this->typeId, $this->subject->getRandomModelId())
         );
+
+        if ($this->redButtons[BUTTON_VIEW3D])
+            $this->addScript(...ModelViewer3D::scripts($this->redButtons[BUTTON_VIEW3D]));
 
      // if ($this->subject->getField('humanoid'))
      //     $this->redButtons[BUTTON_VIEW3D]['humanoid'] = 1;
