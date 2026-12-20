@@ -3180,7 +3180,10 @@ class SpellBaseResponse extends TemplateResponse implements ICache
                 => '%s'
         };
 
-        if ($_ = Lang::getMagicSchools($effMV))
+        // no school mask counts for every school (Unit::SpellBaseHealingBonusDone)
+        $schools = !$effMV && $effIdOrAura == -SPELL_AURA_MOD_HEALING_DONE ? SPELL_MAGIC_SCHOOLS : $effMV;
+
+        if ($_ = Lang::getMagicSchools($schools))
             $nameMV = $this->fmtStaffTip($_, 'MiscValue: '.Util::asHex($effMV));
 
         if ($effIdOrAura == -SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT || $effIdOrAura == -SPELL_AURA_MOD_RESISTANCE_OF_STAT_PERCENT)
