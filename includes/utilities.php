@@ -369,7 +369,7 @@ abstract class Util
         }
     }
 
-    public static function createNumRange(int $min, int $max, ?string $delim = null, ?callable $callback = null) : string
+    public static function createNumRange(float $min, float $max, ?string $delim = null, ?callable $callback = null) : string
     {
         if (!$min && !$max)
             return '';
