@@ -3385,15 +3385,15 @@ class SpellBaseResponse extends TemplateResponse implements ICache
 
     private function effectJumpDist(int $effIdOrAura, int $effMin, int $effMax, int $effMV, int $effMVB) : array
     {
-        // MiscValue is the horizontal speed x10, the vertical one is calculated (Spell::EffectPullTowards)
+        // MiscValue is the horizontal speed x10
+        // knock back / leap back: the effect value is the vertical speed x10 (Spell::EffectKnockBack, Spell::EffectLeapBack)
+        // pull towards: the vertical speed is calculated, an unset horizontal speed falls back to 30 yd/s (Spell::EffectPullTowards)
+        $pull = $effIdOrAura == SPELL_EFFECT_PULL_TOWARDS || $effIdOrAura == SPELL_EFFECT_PULL_TOWARDS_DEST;
 
-        // uses min. dmg .. i think..
-        if ($effIdOrAura ==  SPELL_EFFECT_KNOCK_BACK ||
-            $effIdOrAura ==  SPELL_EFFECT_KNOCK_BACK_DEST ||
-            $effIdOrAura ==  SPELL_EFFECT_LEAP_BACK)
-            $values = [null, $effMin / 10, fn($x) => $this->fmtStaffTip($x.Lang::spell('_speedUnit'), $effMin), Lang::spell('_speedZ')];
+        if (!$pull)
+            $values = [$effMin / 10, $effMax / 10, fn($x) => $this->fmtStaffTip($x.Lang::spell('_speedUnit'), $x * 10), Lang::spell('_speedZ')];
 
-        if ($effMV)
+        if ($effMV || $pull)
             $nameMV = $this->fmtStaffTip(Lang::main('parensFmt', [(($effMV ?: 300) / 10).Lang::spell('_speedUnit'), Lang::spell('_speedXY')]), 'MiscValue: '.$effMV);
 
         return [$nameMV ?? null, null, null, $values ?? null];
