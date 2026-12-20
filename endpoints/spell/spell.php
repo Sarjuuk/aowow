@@ -3002,7 +3002,10 @@ class SpellBaseResponse extends TemplateResponse implements ICache
             if (($sp = DB::Aowow()->selectRow('SELECT `control`, `slot` FROM ::summonproperties WHERE `id` = %i', $effIdOrAura == SPELL_EFFECT_SUMMON_PET ? 67 : $effMVB)))
                     $nameMVB = $this->fmtStaffTip(Lang::spell('summonControl', $sp['control']).' &ndash; '.Lang::spell('summonSlot', $sp['slot']) , 'SummonProperty: '.($effIdOrAura == SPELL_EFFECT_SUMMON_PET ? 67 : $effMVB));
 
-        if ($_ = CreatureList::makeLink($effMV))
+        // no entry: a pet summon calls the owner's current pet (Spell::EffectSummonPet), anything else does nothing
+        if (!$effMV && $effIdOrAura == SPELL_EFFECT_SUMMON_PET)
+            $nameMV = $this->fmtStaffTip(Lang::spell('currentPet'), 'MiscValue: '.$effMV);
+        else if ($_ = CreatureList::makeLink($effMV))
             $nameMV = $_;
         else
             $nameMV = Util::ucFirst(Lang::game('npc')).' #'.$effMV;

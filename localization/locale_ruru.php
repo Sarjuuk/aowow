@@ -1842,6 +1842,7 @@ $lang = array(
         'onNextMelee'   => "Следующая атака",
         'onNextRanged'  => "Скорость атаки",
         'currentArea'   => '&lt;current area&gt;',
+        'currentPet'    => '&lt;текущий питомец&gt;',
         'durabilityItems' => [-2 => '&lt;все предметы, надетые и в сумках&gt;', -1 => '&lt;все надетые предметы&gt;'],
         'discovered'    => "Изучается путём освоения местности",
         'ppm'           => "(Срабатывает %.1f раз в минуту)",

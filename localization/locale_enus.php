@@ -1842,6 +1842,7 @@ $lang = array(
         'onNextMelee'   => "Next melee",                    // SPELL_ON_NEXT_SWING
         'onNextRanged'  => "Attack speed",                  // SPELL_ON_NEXT_RANGED
         'currentArea'   => '&lt;current area&gt;',
+        'currentPet'    => '&lt;current pet&gt;',
         'durabilityItems' => [-2 => '&lt;all items, equipped and in bags&gt;', -1 => '&lt;all equipped items&gt;'],
         'discovered'    => "Learned via discovery",
         'ppm'           => "(%.1f procs per minute)",

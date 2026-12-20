@@ -1841,6 +1841,7 @@ $lang = array(
         'onNextMelee'   => "Nächster Nahkampf",
         'onNextRanged'  => "Angriffstempo",
         'currentArea'   => '&lt;Momentanes Gebiet&gt;',
+        'currentPet'    => '&lt;Aktuelles Tier&gt;',
         'durabilityItems' => [-2 => '&lt;Alle Gegenstände, angelegt und in Taschen&gt;', -1 => '&lt;Alle angelegten Gegenstände&gt;'],
         'discovered'    => "Durch Geistesblitz erlernt",
         'ppm'           => "(%.1f Auslösungen pro Minute)",

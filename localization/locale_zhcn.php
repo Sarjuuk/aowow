@@ -1842,6 +1842,7 @@ $lang = array(
         'onNextMelee'   => "下一次近战武器攻击",
         'onNextRanged'  => "攻击速度",
         'currentArea'   => '&lt;当前区域&gt;',
+        'currentPet'    => '&lt;当前宠物&gt;',
         'durabilityItems' => [-2 => '&lt;所有物品，已装备及背包中&gt;', -1 => '&lt;所有已装备物品&gt;'],
         'discovered'    => "通过发现学习",
         'ppm'           => "%.1f每分钟触发几率",

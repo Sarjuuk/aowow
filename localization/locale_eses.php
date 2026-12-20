@@ -1842,6 +1842,7 @@ $lang = array(
         'onNextMelee'   => "Siguiente cuerpo a cuerpo",
         'onNextRanged'  => "Velocidad de ataque",
         'currentArea'   => '&lt;área actual&gt;',
+        'currentPet'    => '&lt;mascota actual&gt;',
         'durabilityItems' => [-2 => '&lt;todos los objetos, equipados y en bolsas&gt;', -1 => '&lt;todos los objetos equipados&gt;'],
         'discovered'    => "Aprendido via descubrimiento",
         'ppm'           => "(%.1f procs por minuto)",
