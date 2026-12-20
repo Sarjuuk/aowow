@@ -2939,8 +2939,50 @@ class SpellBaseResponse extends TemplateResponse implements ICache
 
     private function effectMVSpellMechanicMask(int $effIdOrAura, int $effMin, int $effMax, int $effMV, int $effMVB) : array
     {
-        if ($_ = array_intersect_key(Lang::game('me'), Util::mask2bits($effMV, 1)))
-            $nameMV = $this->fmtStaffTip(Lang::concat($_, Lang::CONCAT_NONE), 'MiscValue: '.Util::asHex($effMV));
+        // SpellInfo::_LoadImmunityInfo overrides the MiscValue in all cases: a few values grant a fixed set of immunities,
+        // otherwise single bits grant immunity to an aura type
+        $lossOfControl = Util::mask2bits(IMMUNE_TO_MOVEMENT_IMPAIRMENT_AND_LOSS_CONTROL_MASK);
+        $ccAuras       = [SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_DECREASE_SPEED, SPELL_AURA_MOD_ROOT, SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_FEAR];
+        $bitToAura     = [SPELL_AURA_MOD_ROOT, SPELL_AURA_TRANSFORM, SPELL_AURA_MOD_CONFUSE, null, null, null, SPELL_AURA_MOD_DECREASE_SPEED, SPELL_AURA_MOD_DISARM, null, SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_STUN];
+
+        [$mechanics, $auras, $effects] = match ($effMV)
+        {
+            96, 1557, 1630 => [$lossOfControl, $ccAuras, []],
+            1614, 1694     => [[], [SPELL_AURA_MOD_TAUNT], [SPELL_EFFECT_ATTACK_ME]],
+            477, 1733      => [$lossOfControl, $ccAuras, [SPELL_EFFECT_KNOCK_BACK, SPELL_EFFECT_KNOCK_BACK_DEST]],
+            default        => [[], [], []]
+        };
+
+        [$mechanics, $auras, $effects] = match ($this->typeId)
+        {
+            43292,                                          // Incite Rage
+            49172,                                          // Wolf Spirit
+            57742                                           // Avenging Fury
+                => [$lossOfControl, $ccAuras, []],
+            61869, 63481,                                   // Overload
+            61887, 63486                                    // Lightning Tendrils
+                => [[MECHANIC_INTERRUPT, MECHANIC_SILENCE], [], [SPELL_EFFECT_KNOCK_BACK, SPELL_EFFECT_KNOCK_BACK_DEST]],
+            64187                                           // Stormshield
+                => [[MECHANIC_STUN], [SPELL_AURA_MOD_STUN], []],
+            64112                                           // Berserk
+                => [[], [SPELL_AURA_MOD_TAUNT], [SPELL_EFFECT_ATTACK_ME]],
+            66092                                           // Determination
+                => [[MECHANIC_SNARE, MECHANIC_STUN, MECHANIC_DISORIENTED, MECHANIC_FREEZE], [SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_DECREASE_SPEED], []],
+            default
+                => [$mechanics, $auras, $effects]
+        };
+
+        if (!$auras)
+            $auras = array_intersect_key(array_filter($bitToAura), Util::mask2bits($effMV));
+
+        $names = array_merge(
+            array_map(fn($x) => Lang::game('me', $x), $mechanics),
+            array_map(fn($x) => Lang::spell('auras', $x), $auras),
+            array_map(fn($x) => Lang::spell('effects', $x), $effects)
+        );
+
+        if ($names = array_filter($names))
+            $nameMV = $this->fmtStaffTip(Lang::concat($names, Lang::CONCAT_NONE), 'MiscValue: '.Util::asHex($effMV));
 
         return [$nameMV ?? null, null, null, null];
     }
@@ -3254,6 +3296,8 @@ class SpellBaseResponse extends TemplateResponse implements ICache
 
     private function effectMVSpellMechanic(int $effIdOrAura, int $effMin, int $effMax, int $effMV, int $effMVB) : array
     {
+        // SpellInfo::_LoadImmunityInfo defines the hardcoded effects
+
         $fmt = match(-$effIdOrAura)
         {
             SPELL_AURA_MOD_MECHANIC_DAMAGE_TAKEN_PERCENT,
@@ -3266,10 +3310,29 @@ class SpellBaseResponse extends TemplateResponse implements ICache
                 => '%s'
         };
 
-        if ($effMV && ($_ = Lang::game('me', $effMV)))
-            $nameMV = $this->fmtStaffTip($_, 'MiscValue: '.$effMV);
+        $nameMV = [];
+        switch ($this->typeId)
+        {
+            case 42292:                                     // PvP trinket
+            case 59752:                                     // Every Man for Himself
+                array_push($nameMV, Lang::spell('auras', SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED));
+                // fallthrough
+            case 34471:                                     // The Beast Within
+            case 19574:                                     // Bestial Wrath
+            case 53490:                                     // Bullheaded
+                array_push($nameMV, ...array_map(fn($x) => Lang::game('me', $x), Util::mask2bits(IMMUNE_TO_MOVEMENT_IMPAIRMENT_AND_LOSS_CONTROL_MASK)));
+                break;
+            case 54508:                                     // Demonic Empowerment
+                array_push($nameMV, ...array_map(fn($x) => Lang::game('me', $x), [MECHANIC_SNARE, MECHANIC_ROOT, MECHANIC_STUN]));
+                break;
+            default:
+                if ($effMV > 0 && ($_ = Lang::game('me', $effMV)))
+                    array_push($nameMV, $_);
+        }
 
-        return [$nameMV ?? null, null, null, [$effMin, $effMax, $fmt, null]];
+        $nameMV = $nameMV ? $this->fmtStaffTip(Lang::concat($nameMV, Lang::CONCAT_NONE), 'MiscValue: '.$effMV) : null;
+
+        return [$nameMV, null, null, [$effMin, $effMax, $fmt, null]];
     }
 
     private function effectMVSkinning(int $effIdOrAura, int $effMin, int $effMax, int $effMV, int $effMVB) : array

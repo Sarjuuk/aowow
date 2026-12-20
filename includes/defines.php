@@ -552,6 +552,48 @@ define('SPELL_DAMAGE_CLASS_MAGIC',          1);
 define('SPELL_DAMAGE_CLASS_MELEE',          2);
 define('SPELL_DAMAGE_CLASS_RANGED',         3);
 
+// Mechanics (aowow - custom)
+define('MECHANIC_NONE',                     0);
+define('MECHANIC_CHARM',                    1);
+define('MECHANIC_DISORIENTED',              2);
+define('MECHANIC_DISARM',                   3);
+define('MECHANIC_DISTRACT',                 4);
+define('MECHANIC_FEAR',                     5);
+define('MECHANIC_GRIP',                     6);
+define('MECHANIC_ROOT',                     7);
+define('MECHANIC_SLOW_ATTACK',              8);
+define('MECHANIC_SILENCE',                  9);
+define('MECHANIC_SLEEP',                    10);
+define('MECHANIC_SNARE',                    11);
+define('MECHANIC_STUN',                     12);
+define('MECHANIC_FREEZE',                   13);
+define('MECHANIC_KNOCKOUT',                 14);
+define('MECHANIC_BLEED',                    15);
+define('MECHANIC_BANDAGE',                  16);
+define('MECHANIC_POLYMORPH',                17);
+define('MECHANIC_BANISH',                   18);
+define('MECHANIC_SHIELD',                   19);
+define('MECHANIC_SHACKLE',                  20);
+define('MECHANIC_MOUNT',                    21);
+define('MECHANIC_INFECTED',                 22);
+define('MECHANIC_TURN',                     23);
+define('MECHANIC_HORROR',                   24);
+define('MECHANIC_INVULNERABILITY',          25);
+define('MECHANIC_INTERRUPT',                26);
+define('MECHANIC_DAZE',                     27);
+define('MECHANIC_DISCOVERY',                28);
+define('MECHANIC_IMMUNE_SHIELD',            29);
+define('MECHANIC_SAPPED',                   30);
+define('MECHANIC_ENRAGED',                  31);
+
+define('IMMUNE_TO_MOVEMENT_IMPAIRMENT_AND_LOSS_CONTROL_MASK',
+    (1 << MECHANIC_CHARM) | (1 << MECHANIC_DISORIENTED) | (1 << MECHANIC_FEAR) |
+    (1 << MECHANIC_ROOT) | (1 << MECHANIC_SLEEP) | (1 << MECHANIC_SNARE) |
+    (1 << MECHANIC_STUN) | (1 << MECHANIC_FREEZE) | (1 << MECHANIC_KNOCKOUT) |
+    (1 << MECHANIC_POLYMORPH) | (1 << MECHANIC_BANISH) | (1 << MECHANIC_SHACKLE) |
+    (1 << MECHANIC_TURN) | (1 << MECHANIC_HORROR) | (1 << MECHANIC_DAZE) |
+    (1 << MECHANIC_SAPPED));
+
 // CharacterSlot
 define('SLOT_HEAD',                         0);
 define('SLOT_NECK',                         1);
