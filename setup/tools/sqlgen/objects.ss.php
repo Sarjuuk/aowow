@@ -51,21 +51,13 @@ CLISetup::registerSetup("sql", new class extends SetupScript
                       IF(`type` = 18, `data4`, 0)                                                                                          AS "onSuccessSpell",
                       IF(`type` = 18, `data2`, IF(`type` = 24, `data3`, 0))                                                                AS "auraSpellId",
                       IF(`type` = 30, `data2`, IF(`type` = 24, `data4`, IF(`type` = 6, `data3`, 0)))                                       AS "triggeredSpellId",
-                      CASE `type`                                                                                                          -- miscInfo:
-                          WHEN  3 THEN CONCAT_WS(" ", `data3`, `data4`, `data5`, `data2`)                                                  --   loot (lootEvent, min, max, restock)
-                          WHEN  7 THEN `data3`                                                                                             --   chair (useEvent)
-                          WHEN 10 THEN `data2`                                                                                             --   goober (useEvent)
-                          WHEN 11 THEN CONCAT_WS(" ", `data3`, `data4`)                                                                    --   transport (pauseEvent1 pauseEvent2)
-                          WHEN 13 THEN `data2`                                                                                             --   camera (useEvent)
-                          WHEN 15 THEN CONCAT_WS(" ", `data3`, `data4`, `data6`, `data0`)                                                  --   mo transport (startEvent, stopEvent, transMapId, pathId)
-                          WHEN 23 THEN CONCAT_WS(" ", `data0`, `data1`, `data2`)                                                           --   meetingStone (minLevel, maxLevel, zone)
-                          WHEN 25 THEN CONCAT_WS(" ", `data2`, `data3`, 0)                                                                 --   loot (min, max, restock)
-                          WHEN 26 THEN `data1`                                                                                             --   flagdrop (pickupOrCreate event)
-                          WHEN 29 THEN CONCAT_WS(" ", `data4`, `data5`, `data6`, `data7`, `data8`, `data9`, `data10`, `data11`,            --   capturePoint - events (winA/H, contestedA/H, progressA/H, neutralA/H)
-                                                      `data14`, `data15`, `data16`, `data17`, `data0`)                                     --   capturePoint - data (minPlayer, maxPlayer, minTime, maxTime, radius)
-                          WHEN 33 THEN CONCAT_WS(" ", `data3`, `data9`, `data14`, `data19`, `data22`)                                      --   building (intactEvent, damagedEvent, destroyedEvent, rebuildingEvent, damageEvent)
-                          ELSE ""                                                                                                          --   <none>
-                      END                                                                                                                   AS "miscInfo",
+                      IF(`type` = 29, CONCAT_WS(" ", `data14`, `data15`, `data16`, `data17`, `data0`),                                     -- miscInfo: capturePoint
+                          IF(`type` = 3, CONCAT_WS(" ", `data4`, `data5`, `data2`),                                                        -- miscInfo: loot (chest)
+                              IF(`type` = 25, CONCAT_WS(" ", `data2`, `data3`, 0),                                                         -- miscInfo: loot (fishing)
+                                  IF(`type` = 23, CONCAT_WS(" ", `data0`, `data1`, `data2`),                                               -- miscInfo: meetingStone
+                                      IF(`type` = 15, CONCAT_WS(" ", `data6`, `data0`),                                                    -- miscInfo: mo transport (transMapId, pathId, pathNodeMap, pathNodeX, pathNodeY)
+                                          ""                                                                                               -- miscInfo: <none>
+                      )))))                                                                                                                AS "miscInfo",
                       NULLIF(IF(`ScriptName` <> "", `ScriptName`, `AIName`), ""),
                       `StringId`
             FROM      gameobject_template go

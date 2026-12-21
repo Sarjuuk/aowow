@@ -353,7 +353,7 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
                 $guids = DB::World()->selectCol('SELECT `guid` FROM gameobject WHERE `id` = %i', $this->typeId);
                 while ($_ = array_pop($guids))
                 {
-                    $sai = new SmartAI(SmartAI::SRC_TYPE_OBJECT, -$_, ['title' => ' [small class="q0"](for GUID: '.$_.')[/small]']);
+                    $sai = new SmartAI(SmartAI::SRC_TYPE_OBJECT, -$_, ['title' => ' [small](for GUID: '.$_.')[/small]']);
                     if ($sai->prepare())
                         break;
                 }
@@ -366,27 +366,6 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
             }
             else
                 Log::info('Gameobject has `AIName`: SmartGameObjectAI set in template but no SmartAI defined.');
-        }
-
-        // Event Scripts (MO Transports also use the event_scripts table)
-        $evtIds = $this->subject->waypointEvents;
-        if ($_ = $this->subject->getField('events'))
-            array_push($evtIds, ...$_);
-
-        if ($evtIds)
-        {
-            // so, there is a very good chance a spell that triggers an event is tied to a spell focus. use that to determine map/area
-            $miscData = [];
-            // if ($this->sfObjectId && ($sfoSpawns = DB::Aowow()->selectAssoc('SELECT `areaId`, `floor`, `mapId` FROM ::objects_spawns WHERE `typeId` = %i GROUP BY `areaId`, `floor`', $this->sfObjectId)))
-            //     if (count($sfoSpawns) == 1)                 // only if the zone was unique
-            //         $miscData = current($sfoSpawns);
-
-            $evt = new EventScript(EventScriptType::EVENT, $evtIds, $miscData);
-            if ($evt->prepare())
-            {
-                $this->extendGlobalData($evt->getJSGlobals());
-                $this->eventScript = $evt->getMarkup();
-            }
         }
 
         $this->redButtons  = array(

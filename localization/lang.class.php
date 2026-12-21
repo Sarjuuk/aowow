@@ -19,7 +19,6 @@ class Lang
     private static array $video;
     private static array $privileges;
     private static array $smartAI;
-    private static array $eventScript;
     private static array $unit;
     private static array $meta;
 

@@ -699,40 +699,6 @@ $lang = array(
             'idxUNK'   => '[span class=q10]unused offset [b class=q1]%d[/b] provided for UnitFieldBytes1[/span]'
         )
     ),
-    'eventScript' => array(
-        'commandUNK'    => '[span class=q10]Unknown command #[b class=q1]%d[/b] in use.[/span]',
-        'commandTT'     => "[b class=q1]Command %d[/b][br][table][tr][td]datalong[/td][td=header]%d[/td][/tr][tr][td]datalong2[/td][td=header]%d[/td][/tr][tr][td]dataint[/td][td=header]%d[/td][/tr][tr][td]WorldPosition[/td][td=header]x: %.2f\ny: %.2f\nz: %.2f\no: %.2f[/td][/tr][/table]",
-        'commands' => array(
-            EventScriptCommand::TALK                 => ['(%2$d)?Creature:Player; %11$d BoradcastText: #[b]%3$d[/b]. %13$s', ''],
-            EventScriptCommand::EMOTE                => ['Creature (%2$d)?continuously:; plays emote [emote=%1$d].', ''],
-            EventScriptCommand::FIELD_SET            => ['Creatures data field #[b]%1$d[/b] is set to [b]%2$d[/b].', ''],
-            EventScriptCommand::MOVE_TO              => ['Creature (%2$d)?moves:teleports; to (%14$s)?[lightbox=map zone=%14$d%15$s]%16$s[/lightbox]:%16$s;.', 'Duration: %s'],
-            EventScriptCommand::FLAG_SET             => ['[b]%12$s[/b] is added to creatures data field #[b]%1$d[/b]', ''],
-            EventScriptCommand::FLAG_REMOVE          => ['[b]%12$s[/b] is removed from creatures data field #[b]%1$d[/b]', ''],
-            EventScriptCommand::TELEPORT_TO          => ['(%2$d)?Creature:Player; is teleported to (%14$s)?[lightbox=map zone=%14$d%15$s]%16$s[/lightbox]:%16$s;', ''],
-            EventScriptCommand::QUEST_EXPLORED       => ['Satisfy exploration event of [quest=%1$d] for player(%12$d)? within %12$dm:;.', ''],
-            EventScriptCommand::KILL_CREDIT          => ['A kill of [npc=%1$d] is credited to the player(%2$d)? and his party:;.', ''],
-            EventScriptCommand::RESPAWN_GAMEOBJECT   => ['Respawn [object=%11$d] [small class=q0](GUID: %1$d)[/small] for %12$s.', ''],
-            EventScriptCommand::TEMP_SUMMON_CREATURE => ['Summon [npc=%1$d](%2$d)? for %12$s:; at (%14$s)?[lightbox=map zone=%14$d%15$s]%16$s[/lightbox]:%16$s;.', ''],
-            EventScriptCommand::OPEN_DOOR            => ['Open [object=%11$d] [small class=q0](GUID: %1$d)[/small] for %12$s.', ''],
-            EventScriptCommand::CLOSE_DOOR           => ['Close [object=%11$d] [small class=q0](GUID: %1$d)[/small] for %12$s.', ''],
-            EventScriptCommand::ACTIVATE_OBJECT      => ['Activate target object.', ''],
-            EventScriptCommand::REMOVE_AURA          => ['Remove [spell=%1$d]\'s aura (%2$s)from target:;.', ''],
-            EventScriptCommand::CAST_SPELL           => ['%12$s casts [spell=%1$d] at %13$s.', '%s'],
-            EventScriptCommand::PLAY_SOUND           => ['Play sound to (%12$d)?player:everyone in sight;:[div][sound=%1$d][/div]', 'Played by environment.'],
-            EventScriptCommand::CREATE_ITEM          => ['Give %2$d [item=%1$d] to player.', ''],
-            EventScriptCommand::DESPAWN_SELF         => ['Despawn self after %11$s', ''],
-            EventScriptCommand::LOAD_PATH            => ['Creature moves(%2$d)? in a loop:; on waypoint path #[b]%1$d[/b].', ''],
-            EventScriptCommand::CALLSCRIPT_TO_UNIT   => ['Assign %13$s ID #[b]%2$d[/b] to [npc=%11$d] [small class=q0](GUID: %1$d)[/small]', ''],
-            EventScriptCommand::KILL                 => ['Creature dies…&nbsp;&nbsp;&nbsp;painfully(%3$d) whithout leaving a corpse:;. ', ''],
-            EventScriptCommand::ORIENTATION          => ['Set orientation to face (%1$d)?target:%14$s;.', ''],
-            EventScriptCommand::EQUIP                => ['Creature equips %11$s from equipment template #[b]%1$d[/b].', 'Note: creature items do not necessarily have an item template'],
-            EventScriptCommand::MODEL                => ['Creature takes the appearance of[model npc=%2$d border=1 float=right][/model]', ''],
-            EventScriptCommand::CLOSE_GOSSIP         => ['Close Gossip Window.', ''],
-            EventScriptCommand::PLAYMOVIE            => ['Play Movie #[b]%1$d[/b] to player', ''],
-            EventScriptCommand::MOVEMENT             => ['Creature moves (%11$d)?randomly within %2$dm:on waypoint path #[b]%3$d[/b].; ', ''],
-        )
-    ),
     'smartAI' => array(
         'eventUNK'      => '[span class=q10]Unknown event #[b class=q1]%d[/b] in use.[/span]',
         'eventTT'       => '[b class=q1]EventType %d[/b][br][table][tr][td]PhaseMask[/td][td=header]0x%04X[/td][/tr][tr][td]Chance[/td][td=header]%d%%[/td][/tr][tr][td]Flags[/td][td=header]0x%04X[/td][/tr][tr][td]Param1[/td][td=header]%d[/td][/tr][tr][td]Param2[/td][td=header]%d[/td][/tr][tr][td]Param3[/td][td=header]%d[/td][/tr][tr][td]Param4[/td][td=header]%d[/td][/tr][tr][td]Param5[/td][td=header]%d[/td][/tr][/table]',
@@ -1845,7 +1811,7 @@ $lang = array(
         '_value'        => "Value",
         '_speedXY'      => "Horizontal speed",
         '_speedZ'       => "Vertical speed",
-        '_speedUnit'    => " m/s",
+        '_speedUnit'    => " yd/s",
         '_radius'       => "Radius: ",
         '_maxTargetLevel' => "Max. target level",           // charm / possess level cap
         '_seat'         => "Seat",                          // control vehicle
@@ -1885,7 +1851,7 @@ $lang = array(
         'reqEquipItem'  => "Requires %s",                   // SPELL_EQUIPPED_ITEM
         'reqForm'       => "Requires %s",                   // SPELL_REQUIRED_FORM
         'channeled'     => "Channeled",                     // SPELL_CAST_CHANNELED
-        'range'         => "%s m range",                    // SPELL_RANGE / SPELL_RANGE_DUAL
+        'range'         => "%s yd range",                   // SPELL_RANGE / SPELL_RANGE_DUAL
         'meleeRange'    => "Melee Range",                   // MELEE_RANGE
         'unlimRange'    => "Unlimited Range",               // SPELL_RANGE_UNLIMITED
         'reagents'      => "Reagents",                      // SPELL_REAGENTS (should be "Reagents: |n")

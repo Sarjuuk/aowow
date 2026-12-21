@@ -14,7 +14,6 @@ trait TrDetailPage
     public ?array         $series        = null;
     public ?string        $transfer      = null;            // faction transfer equivalent data
     public ?Markup        $smartAI       = null;
-    public ?Markup        $eventScript   = null;
     public ?array         $map           = null;
     public  array         $headIcons     = [];
 
