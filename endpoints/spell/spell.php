@@ -442,10 +442,13 @@ class SpellBaseResponse extends TemplateResponse implements ICache
 
     private function tabModifies() : ?Listview
     {
+        if (!($familyId = $this->subject->getField('spellFamilyId')))
+            return null;
+
         $sub = [];
         $conditions = [
             ['s.typeCat', [-9], '!'],                       // GM (-9); also include uncategorized (0), NPC-Spell (-8)?; NPC includes totems, lightwell and others :/
-            ['s.spellFamilyId', $this->subject->getField('spellFamilyId')],
+            ['s.spellFamilyId', $familyId],
             &$sub
         ];
         $modifiesData = [];
@@ -464,7 +467,6 @@ class SpellBaseResponse extends TemplateResponse implements ICache
                 continue;
 
             $classSpells = $miscSpells = [];
-            $this->effects[$i]['modifies'] = [&$classSpells, &$miscSpells];
 
             $sub = [DB::OR, ['s.spellFamilyFlags1', $m1, '&'], ['s.spellFamilyFlags2', $m2, '&'], ['s.spellFamilyFlags3', $m3, '&']];
 
@@ -507,10 +509,8 @@ class SpellBaseResponse extends TemplateResponse implements ICache
                 $this->extendGlobalData($modSpells->getJSGlobals(GLOBALINFO_SELF | GLOBALINFO_RELATED));
             }
 
-            $classSpells = array_values($classSpells);
-            $miscSpells  = array_values($miscSpells);
-
-            unset($classSpells, $miscSpells);
+            if ($classSpells || $miscSpells)
+                $this->effects[$i]['modifies'] = [array_values($classSpells), array_values($miscSpells)];
         }
 
         if (!$modifiesData)
