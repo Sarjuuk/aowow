@@ -92,7 +92,10 @@ class FactionsBaseResponse extends TemplateResponse implements ICache
 
         $this->lvTabs = new Tabs(['parent' => "\$\$WH.ge('tabs-generic')"]);
 
-        $this->lvTabs->addListviewTab(new Listview(['data' => $data], FactionList::$brickFile));
+        $this->lvTabs->addListviewTab(new Listview(array(
+            'data'          => $data,
+            'nItemsPerPage' => 50                           // aowow - custom: lvTemplate has -1 (all)
+        ), FactionList::$brickFile));
 
         parent::generate();
     }
