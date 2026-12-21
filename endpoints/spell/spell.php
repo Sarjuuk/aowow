@@ -2956,7 +2956,9 @@ class SpellBaseResponse extends TemplateResponse implements ICache
         [$mechanics, $auras, $effects] = match ($this->typeId)
         {
             43292,                                          // Incite Rage
-            49172,                                          // Wolf Spirit
+            49172                                           // Wolf Spirit
+                // aowow - custom: the core falls through to the immunities of Overload (upstream: same as Avenging Fury)
+                => [[...$lossOfControl, MECHANIC_INTERRUPT, MECHANIC_SILENCE], $ccAuras, [SPELL_EFFECT_KNOCK_BACK, SPELL_EFFECT_KNOCK_BACK_DEST]],
             57742                                           // Avenging Fury
                 => [$lossOfControl, $ccAuras, []],
             61869, 63481,                                   // Overload
