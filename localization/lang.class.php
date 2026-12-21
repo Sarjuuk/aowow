@@ -408,14 +408,17 @@ class Lang
             foreach (self::spell('subClassMasks') as $m => $str)
                 if ($mask == $m)
                     return $str;
-
-            $strs = self::spell($class == ITEM_CLASS_ARMOR ? 'armorSubClass' : 'weaponSubClass');
         }
 
-        if ($class == ITEM_CLASS_MISC)                      // yeah hardcoded.. sue me!
+        if ($class == ITEM_CLASS_MISC)
             return self::spell('cat', -5, 0);
 
-        $tmp = array_filter(array_intersect_key($strs ?? self::item('subClass', $class, 1), Util::mask2bits($mask)));
+        // use long-form strings as base and merge short form strings on top for missing (unused/obsolete) entries
+        $strs = self::spell($class == ITEM_CLASS_ARMOR ? 'armorSubClass' : 'weaponSubClass');
+        if (!$short)
+            $strs += self::item('subClass', $class, 1);
+
+        $tmp = array_filter(array_intersect_key($strs, Util::mask2bits($mask)));
 
         if (!$tmp && $class == ITEM_CLASS_ARMOR)
             return self::spell('cat', -11, 1, 8);
