@@ -8,6 +8,8 @@ if (!defined('AOWOW_REVISION'))
 
 class Profiler
 {
+    /** @var resource $lockFile  */
+    private static $lockFile = null;
     public const string PID_FILE     = 'config/pr-queue-pid';
     public const int    CHAR_GMFLAGS = 0x1 | 0x8 | 0x10 | 0x20; // PLAYER_EXTRA_ :: GM_ON | TAXICHEAT | GM_INVISIBLE | GM_CHAT
 
@@ -87,9 +89,7 @@ class Profiler
 
     public static function queueStart(?string &$msg = '') : bool
     {
-        $queuePID = self::queueStatus();
-
-        if ($queuePID)
+        if (self::queueStatus())
         {
             $msg = 'queue already running';
             return true;
@@ -115,43 +115,44 @@ class Profiler
         if (!file_exists(self::PID_FILE))
             return 0;
 
-        $pid = file_get_contents(self::PID_FILE);
-        $cmd = OS_WIN ? 'tasklist /NH /FO CSV /FI "PID eq %d"' : 'ps --no-headers p %d';
+        if (!($fh = fopen(self::PID_FILE, 'r')))
+            return 0;
 
-        exec(sprintf($cmd, $pid), $out);
-        if ($out && stripos($out[0], $pid) !== false)
-            return $pid;
+        if (!flock($fh, LOCK_EX | LOCK_NB, $wouldblock) && $wouldblock)
+            $pid = OS_WIN ? -1 : fread($fh, 16);            // Note: flock() is mandatory under WIN; so the pid file can't be read
+        else
+            Log::info('found unlocked PID file for process', fread($fh, 16));
 
-        // have pidFile but no process with this pid
-        self::queueFree();
-        return 0;
+        fclose($fh);
+        return $pid ?? 0;
     }
 
     public static function queueLock(int $pid) : bool
     {
-        $queuePID = self::queueStatus();
-        if ($queuePID && $queuePID != $pid)
+        if (!(self::$lockFile = fopen(self::PID_FILE, 'c+')))
+            return false;
+
+        if (!flock(self::$lockFile, LOCK_EX | LOCK_NB))
         {
-            Log::info('another queue with PID #'.$queuePID.' is already running');
+            fclose(self::$lockFile);
+            CLI::write('another queue is already running', Log::LEVEL_INFO);
             return false;
         }
 
-        // no queue running; create or overwrite pidFile
-        $ok = false;
-        if ($fh = fopen(self::PID_FILE, 'w'))
-        {
-            if (fwrite($fh, $pid))
-                $ok = true;
-
-            fclose($fh);
-        }
-
-        return $ok;
+        ftruncate(self::$lockFile, 0);
+        fwrite(self::$lockFile, $pid);
+        fflush(self::$lockFile);
+        return true;
     }
 
     public static function queueFree() : void
     {
-        unlink(self::PID_FILE);
+        if (!self::$lockFile)
+            return;
+
+        fclose(self::$lockFile);
+        self::$lockFile = null;
+     // unlink(self::PID_FILE);                             // don't actually unlink. After fclose() another process might have claimed it and we'd be deleting a foreign pid file.
     }
 
     public static function urlize(string $str, bool $allowLocales = false, bool $profile = false) : string

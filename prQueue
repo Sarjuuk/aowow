@@ -32,10 +32,10 @@ $error = function (int $type, int $realmGUID, int $realmId, int $fetchResult) : 
 
     match ($fetchResult)
     {
-        Profiler::FETCH_RESULT_ERR_NAME_EMPTY  => Log::warn($msg,  'Subject has an empty name and was skipped.'),
-        Profiler::FETCH_RESULT_ERR_NOT_FOUND   => Log::info($msg,  'Subject was not found. Truncating local placeholder.'),
-        Profiler::FETCH_RESULT_ERR_NO_MEMBERS  => Log::warn($msg,  'Subject has no members. Truncating local placeholder.'),
-        Profiler::FETCH_RESULT_ERR_INTERNAL    => Log::error($msg, 'Internal Error - Data stub is missing.')
+        Profiler::FETCH_RESULT_ERR_NAME_EMPTY  => CLI::write($msg, 'Subject has an empty name and was skipped.',            Log::LEVEL_WARN),
+        Profiler::FETCH_RESULT_ERR_NOT_FOUND   => CLI::write($msg, 'Subject was not found. Truncating local placeholder.',  Log::LEVEL_INFO),
+        Profiler::FETCH_RESULT_ERR_NO_MEMBERS  => CLI::write($msg, 'Subject has no members. Truncating local placeholder.', Log::LEVEL_WARN),
+        Profiler::FETCH_RESULT_ERR_INTERNAL    => CLI::write($msg, 'Internal Error - Data stub is missing.',                Log::LEVEL_ERROR)
     };
 
     DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = %i WHERE `realm` = %i AND `realmGUID` = %i AND `type` = %i', PR_QUEUE_STATUS_ERROR, PR_QUEUE_ERROR_CHAR, $realmId, $realmGUID, $type);
@@ -45,7 +45,7 @@ if ($log = trim(current(getopt('', ['log::'])) ?? ''))
     Log::openFile($log);
 
 $tCycle = microtime(true);
-Log::info('profiler queue started');
+CLI::write('profiler queue started', Log::LEVEL_INFO);
 
 while (Cfg::get('PROFILER_ENABLE', true))
 {
@@ -53,7 +53,7 @@ while (Cfg::get('PROFILER_ENABLE', true))
     if (($tDiff = (microtime(true) - $tCycle)) < $delay)
     {
         $wait = $delay - $tDiff;
-        Log::info('sleeping '.Lang::nf($wait, 2).'s..');
+        CLI::write('sleeping '.Lang::nf($wait, 2).'s..', Log::LEVEL_INFO);
         usleep($wait * 1000 * 1000);
     }
 
@@ -63,7 +63,7 @@ while (Cfg::get('PROFILER_ENABLE', true))
     if (!$row)
     {
         // nothing more to do
-        Log::info('profiler queue empty - process halted!');
+        CLI::write('profiler queue empty - process halted!', Log::LEVEL_INFO);
         Profiler::queueFree();
         exit(EXIT_OK);
     }
@@ -71,11 +71,13 @@ while (Cfg::get('PROFILER_ENABLE', true))
     if (empty(Profiler::getRealms()[$row['realm']]))
     {
         DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i, `errorCode` = %i WHERE `realm` = %i AND `type` = %i AND `typeId` = %i', PR_QUEUE_STATUS_ERROR, PR_QUEUE_ERROR_ARMORY, $row['realm'], $row['type'], $row['typeId']);
-        Log::warn('realm #'.$row['realm'].' for subject guid '.$row['realmGUID'].' is missing/inaccessible.');
+        CLI::write('realm #'.$row['realm'].' for subject guid '.$row['realmGUID'].' is missing/inaccessible.', Log::LEVEL_WARN);
         continue;
     }
-    else
-        DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i WHERE `realm` = %i AND `type` = %i AND `typeId` = %i', PR_QUEUE_STATUS_WORKING, $row['realm'], $row['type'], $row['typeId']);
+
+    // guard against concurrently running queues updating the same entity
+    if (!DB::Aowow()->qry('UPDATE ::profiler_sync SET `status` = %i WHERE `realm` = %i AND `type` = %i AND `typeId` = %i AND `status` = %i', PR_QUEUE_STATUS_WORKING, $row['realm'], $row['type'], $row['typeId'], PR_QUEUE_STATUS_WAITING))
+        continue;
 
     switch ($row['type'])
     {
@@ -83,7 +85,7 @@ while (Cfg::get('PROFILER_ENABLE', true))
             switch ($result = Profiler::getCharFromRealm($row['realm'], $row['realmGUID']))
             {
                 case Profiler::FETCH_RESULT_OK_UNCHANGED:
-                    Log::info('char #'.$row['realmGUID'].' on realm #'.$row['realm'].' did not log in since last update. skipping...');
+                    CLI::write('char #'.$row['realmGUID'].' on realm #'.$row['realm'].' did not log in since last update. skipping...', Log::LEVEL_INFO);
                 case Profiler::FETCH_RESULT_OK:
                     break 2;
                 case Profiler::FETCH_RESULT_ERR_NAME_EMPTY:
@@ -121,7 +123,7 @@ while (Cfg::get('PROFILER_ENABLE', true))
             }
         default:
             DB::Aowow()->qry('DELETE FROM ::profiler_sync WHERE `realm` = %i AND `type` = %i AND `typeId` = %i', $row['realm'], $row['type'], $row['typeId']);
-            Log::warn('prQueue - unknown type', $row['type'], 'to sync into profiler. Removing from queue...');
+            CLI::write('prQueue - unknown type', $row['type'], 'to sync into profiler. Removing from queue...', Log::LEVEL_WARN);
     }
 
     // mark as ready
@@ -129,7 +131,7 @@ while (Cfg::get('PROFILER_ENABLE', true))
 }
 
 Profiler::queueFree();
-Log::info('profiler queue halted!');
+CLI::write('profiler queue halted!', Log::LEVEL_INFO);
 exit(EXIT_OK);
 
 ?>
