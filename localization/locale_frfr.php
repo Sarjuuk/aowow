@@ -2491,7 +2491,7 @@ $lang = array(
         'fishedIn'      => "Cet objet peut être pêché dans",
         'resistAll'     => "%c%d à toutes les résistances",
         'resistSingle'  => '%1$c%2$d à la résistance %3$s',
-        'itemSuffixTpl' => '%s %$s',
+        'itemSuffixTpl' => '%s %s',
         'duration'      => array(
             '',
             "Durée : %d sec",

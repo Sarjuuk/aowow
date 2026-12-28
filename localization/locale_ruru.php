@@ -2491,7 +2491,7 @@ $lang = array(
         'fishedIn'      => "Этот предмет вылавливается в",
         'resistAll'     => "%c%d ко всем видам сопротивления",
         'resistSingle'  => "%c%d к сопротивлению |3-7(%s)",
-        'itemSuffixTpl' => '%s %$s',
+        'itemSuffixTpl' => '%s %s',
         'duration'      => array(
             '',
             "Срок действия: %d |4секунда:секунды:секунд;",
