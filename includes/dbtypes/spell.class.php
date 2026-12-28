@@ -1817,9 +1817,15 @@ class SpellList extends DBTypeList
                         $curPart++;
 
                     // previously there was no condition -> last else
-                    if ($condBrktCnt == 1)
-                        if (($curPart && ($curPart % 2)) && (!isset($condParts[$curPart - 1]) || empty(trim($condParts[$curPart - 1]))))
+                    if ($condBrktCnt == 1 && $curPart && ($curPart % 2))
+                    {
+                        $previousPart = trim($condParts[$curPart - 1] ?? '');
+                        if ($previousPart === '' || $previousPart === '$')
+                        {
                             $isLastElse = true;
+                            $condParts[$curPart - 1] = '';
+                        }
+                    }
 
                     if (empty($condParts[$curPart]))
                         continue;
