@@ -67,7 +67,7 @@ class DataBaseResponse extends TextResponse
                 'itemsets',
                 'pets',
                 'zones' => $this->loadLocalizedFile($set),
-                default => Log::info('DataBaseResponse::generate - invalid file "'.$set.'" in request') ?? '',
+                default => Log::info('invalid file "'.$set.'" in request') ?? '',
             };
         }
     }
