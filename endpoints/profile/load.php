@@ -47,9 +47,18 @@ class ProfileLoadResponse extends TextResponse
             return;
         }
 
-        if ($pBase['deleted'] && !User::isInGroup(U_GROUP_ADMIN | U_GROUP_BUREAU))
+        if ($pBase['stub'])
             return;
 
+        if (!User::isInGroup(U_GROUP_ADMIN | U_GROUP_BUREAU))
+        {
+            if ($pBase['deleted'])
+                return;
+
+            // mimicks LocalProfileList::isVisibleToUser()
+            if ($pBase['custom'] && !($pBase['cuFlags'] & PROFILER_CU_PUBLISHED) && User::$id != $pBase['user'])
+                return;
+        }
 
         $rData = [];
         foreach (Profiler::getRealms() as $rId => $rData)
