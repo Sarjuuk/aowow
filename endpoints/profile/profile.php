@@ -136,6 +136,8 @@ class ProfileBaseResponse extends TemplateResponse
                 $this->forward($this->subject->getProfileUrl());
         }
 
+        $this->addScript(...ModelViewer3D::profilerScripts());
+
         parent::generate();
 
         array_unshift($this->title, Util::ucFirst(Lang::game('profile')));

@@ -371,8 +371,11 @@ class ObjectBaseResponse extends TemplateResponse implements ICache
         $this->redButtons  = array(
             BUTTON_WOWHEAD => true,
             BUTTON_LINKS   => ['type' => $this->type, 'typeId' => $this->typeId],
-            BUTTON_VIEW3D  => /* ['displayId' => $this->subject->getField('displayId'), 'type' => Type::OBJECT, 'typeId' => $this->typeId] */ false // disabled due to missing models+textures
+            BUTTON_VIEW3D  => ModelViewer3D::button(Type::OBJECT, $this->typeId, $this->subject->getField('displayId'))
         );
+
+        if ($this->redButtons[BUTTON_VIEW3D])
+            $this->addScript(...ModelViewer3D::scripts($this->redButtons[BUTTON_VIEW3D]));
 
 
         /**************/

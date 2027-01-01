@@ -107,7 +107,7 @@ class ItemBaseResponse extends TemplateResponse implements ICache
         $this->tooltip    = [$this->subject->getField('iconString'), $this->subject->getField('stackable'), false];
         $this->redButtons = array(
             BUTTON_WOWHEAD => true,
-            BUTTON_VIEW3D  => /* $this->subject->isDisplayable() ? ['displayId' => $_displayId, 'slot' => $_slot, 'type' => Type::ITEM, 'typeId' => $this->typeId] : */ false, // disabled due to missing models+textures
+            BUTTON_VIEW3D  => $this->subject->isDisplayable() ? ModelViewer3D::button(Type::ITEM, $this->typeId, $_displayId, $_slot) : false,
             BUTTON_COMPARE => $canBeWeighted,
             BUTTON_EQUIP   => in_array($_class, [ITEM_CLASS_WEAPON, ITEM_CLASS_ARMOR]) && User::getCharacters(),
             BUTTON_UPGRADE => $canBeWeighted ? ['class' => $_class, 'slot' => $_slot] : false,
@@ -119,6 +119,9 @@ class ItemBaseResponse extends TemplateResponse implements ICache
                 'typeId'    => $this->typeId
             )
         );
+
+        if ($this->redButtons[BUTTON_VIEW3D])
+            $this->addScript(...ModelViewer3D::scripts($this->redButtons[BUTTON_VIEW3D]));
 
         // availablility
         $this->unavailable = !!($this->subject->getField('cuFlags') & CUSTOM_UNAVAILABLE);
